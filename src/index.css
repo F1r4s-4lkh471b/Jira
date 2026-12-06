@@ -1,0 +1,61 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --edtech-bg: #0F172A;
+    --edtech-surface: #1E293B;
+    --edtech-border: #334155;
+    --jira-blue: #0C66E4;
+    --jira-blue-hover: #0055CC;
+    --jira-blue-light: #E9F2FF;
+    --jira-text: #172B4D;
+    --jira-text-subtle: #44546F;
+    --jira-text-muted: #626F86;
+    --jira-bg-neutral: #F7F8F9;
+    --jira-border: #DFE1E6;
+    --jira-green: #216E4E;
+    --jira-green-bg: #DCFFF1;
+  }
+
+  body {
+    font-family: 'IBM Plex Sans Arabic', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    direction: rtl;
+    color: #0F172A;
+    background-color: #FFFFFF;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  .font-latin {
+    font-family: 'Inter', 'IBM Plex Sans Arabic', sans-serif;
+  }
+
+  code, pre, .font-mono {
+    font-family: 'JetBrains Mono', monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle custom scrollbars for split workspace panels */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.55);
+}

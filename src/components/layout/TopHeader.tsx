@@ -1,0 +1,250 @@
+import React, { useState, useRef, useEffect } from 'react';
+import {
+  PanelRightClose,
+  PanelRightOpen,
+  RotateCcw,
+  FlaskConical,
+  BookMarked,
+  Sun,
+  Moon,
+  Trash2,
+  MoreHorizontal,
+} from 'lucide-react';
+import { useJiraState } from '../../context/JiraStateContext';
+import { calculateOverallCourseProgress } from '../../utils/progress';
+import { ResetActionType } from '../common/SmartResetModal';
+
+interface TopHeaderProps {
+  isSidebarOpen?: boolean;
+  onToggleSidebar?: () => void;
+  onOpenSandbox?: () => void;
+  onOpenGlossary?: () => void;
+  onRequestReset?: (mode: ResetActionType) => void;
+}
+
+export const TopHeader: React.FC<TopHeaderProps> = ({
+  isSidebarOpen = true,
+  onToggleSidebar,
+  onOpenSandbox,
+  onOpenGlossary,
+  onRequestReset,
+}) => {
+  const {
+    curriculum,
+    completedLessonIds,
+    validationByModule,
+    setActiveView,
+    lessonTheme,
+    toggleLessonTheme,
+  } = useJiraState();
+
+  const [isResetMenuOpen, setIsResetMenuOpen] = useState(false);
+  const resetMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (resetMenuRef.current && !resetMenuRef.current.contains(e.target as Node)) {
+        setIsResetMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const {
+    completedItems: completedModulesCount,
+    totalItems: totalModulesCount,
+    percentage: progressPercentage,
+  } = calculateOverallCourseProgress(
+    curriculum,
+    completedLessonIds,
+    validationByModule
+  );
+
+  return (
+    <header className="h-14 flex items-center justify-between gap-4 px-5 bg-white/80 dark:bg-[#0B0F19]/85 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/80 text-[#0F172A] dark:text-[#F8FAFC] shrink-0 select-none transition-colors duration-150 z-30">
+      {/* Right side (RTL): Clean Minimalist Brand Mark + Course Title + Sidebar Toggle */}
+      <div className="flex items-center gap-3">
+        {onToggleSidebar && (
+          <button
+            type="button"
+            onClick={onToggleSidebar}
+            aria-label={isSidebarOpen ? 'إخفاء فهرس الدورة' : 'إظهار فهرس الدورة'}
+            aria-expanded={isSidebarOpen}
+            title={isSidebarOpen ? 'إخفاء فهرس المنهج' : 'إظهار فهرس المنهج'}
+            className="inline-flex items-center justify-center w-8 h-8 rounded-md text-slate-500 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors duration-150 cursor-pointer shrink-0"
+          >
+            {isSidebarOpen ? (
+              <PanelRightClose className="w-4 h-4" strokeWidth={1.5} />
+            ) : (
+              <PanelRightOpen className="w-4 h-4" strokeWidth={1.5} />
+            )}
+          </button>
+        )}
+
+        <a
+          href="#workspace"
+          onClick={(e) => {
+            e.preventDefault();
+            setActiveView('backlog');
+          }}
+          className="inline-flex items-center gap-2.5 text-[15px] font-semibold tracking-tight text-[#0F172A] dark:text-[#F8FAFC] hover:text-[#0052CC] dark:hover:text-white transition-colors duration-150 whitespace-nowrap shrink-0"
+        >
+          <span className="w-6 h-6 rounded-[5px] bg-[#0052CC] text-white flex items-center justify-center shrink-0">
+            <svg viewBox="0 0 24 24" fill="currentColor" className="w-3.5 h-3.5">
+              <path d="M11.53 2c0 2.4 1.97 4.35 4.35 4.35h1.78v1.7c0 2.4 1.94 4.34 4.34 4.35V2.84a.84.84 0 0 0-.84-.84H11.53ZM6.77 6.8a4.36 4.36 0 0 0 4.34 4.34h1.8v1.72a4.36 4.36 0 0 0 4.34 4.34V7.63a.84.84 0 0 0-.83-.83H6.77ZM2 11.6c0 2.4 1.95 4.34 4.35 4.35h1.78v1.72c.01 2.39 1.95 4.34 4.34 4.34v-9.57a.84.84 0 0 0-.84-.84H2Z" />
+            </svg>
+          </span>
+          <span>أكاديمية Jira التفاعلية</span>
+        </a>
+      </div>
+
+      {/* Center: Quiet, Understated Course Progress Indicator */}
+      <div
+        className="hidden lg:flex items-center gap-3 max-w-xs w-full"
+        aria-label="تقدم الدورة التدريبية"
+      >
+        <span className="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0">
+          التقدم
+        </span>
+        <div className="flex-1 h-1.5 bg-slate-100 dark:bg-slate-800/90 rounded-full overflow-hidden">
+          <div
+            className="h-full bg-[#0052CC] transition-all duration-200 rounded-full"
+            style={{ width: `${progressPercentage}%` }}
+          />
+        </div>
+        <div
+          className="flex items-center gap-1.5 text-xs font-mono text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap shrink-0"
+          dir="ltr"
+        >
+          <span className="text-slate-700 dark:text-slate-200 font-medium">
+            {progressPercentage}%
+          </span>
+          <span className="text-slate-300 dark:text-slate-600">·</span>
+          <span>
+            {completedModulesCount}/{totalModulesCount}
+          </span>
+        </div>
+      </div>
+
+      {/* Left side (RTL): Subtle Text/Icon Buttons ("القاموس", "التجربة الحرة", Dark Mode toggle, Compact Reset Menu) */}
+      <div className="flex items-center gap-1.5 shrink-0">
+        {/* Glossary & JQL Reference Drawer Trigger */}
+        {onOpenGlossary && (
+          <button
+            type="button"
+            onClick={onOpenGlossary}
+            data-testid="open-glossary-drawer-btn"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/70 rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <BookMarked className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" strokeWidth={1.5} />
+            <span>القاموس</span>
+          </button>
+        )}
+
+        {/* Free Sandbox Mode Trigger */}
+        {onOpenSandbox && (
+          <button
+            type="button"
+            onClick={onOpenSandbox}
+            data-testid="open-sandbox-mode-btn"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/70 rounded-md transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <FlaskConical className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0" strokeWidth={1.5} />
+            <span>التجربة الحرة</span>
+          </button>
+        )}
+
+        <div className="h-4 w-[1px] bg-slate-200 dark:bg-slate-800 mx-1" />
+
+        {/* Sun / Moon Theme Toggle for Lesson Reader */}
+        <button
+          type="button"
+          onClick={toggleLessonTheme}
+          data-testid="lesson-theme-toggle-btn"
+          aria-label={
+            lessonTheme === 'dark'
+              ? 'التبديل إلى الوضع النهاري لصفحة الدروس'
+              : 'التبديل إلى الوضع الليلي لصفحة الدروس'
+          }
+          title={
+            lessonTheme === 'dark'
+              ? 'الوضع النهاري'
+              : 'الوضع الليلي'
+          }
+          className="inline-flex items-center justify-center w-8 h-8 rounded-md text-slate-500 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors duration-150 shrink-0 cursor-pointer"
+        >
+          {lessonTheme === 'dark' ? (
+            <Sun className="w-4 h-4" strokeWidth={1.5} />
+          ) : (
+            <Moon className="w-4 h-4" strokeWidth={1.5} />
+          )}
+        </button>
+
+        {/* Compact Settings / Smart Reset Menu Icon */}
+        <div className="relative" ref={resetMenuRef}>
+          <button
+            type="button"
+            data-testid="smart-reset-menu-btn"
+            aria-label="خيارات إعادة التهيئة والتصفير"
+            aria-expanded={isResetMenuOpen}
+            title="خيارات إعادة الضبط"
+            onClick={() => setIsResetMenuOpen((prev) => !prev)}
+            className="inline-flex items-center justify-center w-8 h-8 rounded-md text-slate-500 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800/70 transition-colors duration-150 shrink-0 cursor-pointer"
+          >
+            <MoreHorizontal className="w-4 h-4" strokeWidth={1.5} />
+          </button>
+
+          {isResetMenuOpen && (
+            <div
+              data-testid="smart-reset-dropdown"
+              className="absolute left-0 mt-1.5 w-64 rounded-lg bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-slate-800 shadow-lg py-1.5 z-50 text-right"
+            >
+              <button
+                type="button"
+                data-testid="reset-current-exercise-option"
+                onClick={() => {
+                  setIsResetMenuOpen(false);
+                  onRequestReset?.('exercise');
+                }}
+                className="w-full px-3.5 py-2.5 text-right text-xs hover:bg-slate-50 dark:hover:bg-slate-800/70 flex items-start gap-2.5 transition-colors duration-150 cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4 text-slate-500 dark:text-slate-400 shrink-0 mt-0.5" strokeWidth={1.5} />
+                <div>
+                  <div className="font-semibold text-[#0F172A] dark:text-[#F8FAFC]">
+                    إعادة تهيئة التمرين الحالي
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    يُعيد ضبط بيانات تمرين الوحدة النشطة فقط
+                  </div>
+                </div>
+              </button>
+
+              <div className="my-1 border-t border-slate-200/80 dark:border-slate-800" />
+
+              <button
+                type="button"
+                data-testid="reset-entire-platform-option"
+                onClick={() => {
+                  setIsResetMenuOpen(false);
+                  onRequestReset?.('platform');
+                }}
+                className="w-full px-3.5 py-2.5 text-right text-xs hover:bg-rose-50/70 dark:hover:bg-rose-950/30 flex items-start gap-2.5 transition-colors duration-150 cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" strokeWidth={1.5} />
+                <div>
+                  <div className="font-semibold text-rose-600 dark:text-rose-400">
+                    تصفير المنصة بالكامل
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    يمسح كل التقدم والمشاريع ويعيد ضبط المصنع
+                  </div>
+                </div>
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+};

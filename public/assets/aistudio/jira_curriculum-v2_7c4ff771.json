@@ -1,0 +1,347 @@
+{
+  "course_title": "الدليل التفاعلي الشامل لتعلم Jira من الصفر حتى الاحتراف",
+  "version": "2.0",
+  "language": "ar",
+  "direction": "rtl",
+  "target_audience": "المبتدئون تماماً وحتى مستوى إدارة المشاريع والفرق التقنية",
+  "levels": [
+    "مبتدئ",
+    "متوسط",
+    "متقدم"
+  ],
+  "modules": [
+    {
+      "id": "module-1",
+      "order": 1,
+      "level": "مبتدئ",
+      "title": "الوحدة 1: المشاريع واللوحات (Projects & Boards)",
+      "summary": "فهم هيكل Jira الأساسي، كيفية تنظيم العمل داخل المشاريع، والفرق العملي بين لوحات Scrum وKanban.",
+      "concepts": [
+        {
+          "term": "Project & Project Key",
+          "description": "المشروع هو الحاوية التي تجمع كل مهام فريق أو منتج. لكل مشروع مفتاح اختصار فريد (مثل SHOP) يُستخدم لترقيم المهام تلقائياً (SHOP-1, SHOP-2)."
+        },
+        {
+          "term": "Scrum vs Kanban",
+          "description": "Scrum تعتمد على فترات زمنية ثابتة (Sprints) وBacklog لتخطيط العمل مسبقاً، بينما Kanban تعتمد على التدفق المستمر للمهام مع تحديد حد أقصى للعمل الجاري (WIP Limits)."
+        },
+        {
+          "term": "Team-managed vs Company-managed",
+          "description": "المشاريع المدارة من الفريق (Team-managed) مستقلة وسهلة التخصيص لكل فريق، بينما المدارة من الشركة (Company-managed) توحد الإعدادات وسير العمل عبر عدة فرق."
+        }
+      ],
+      "exercise": {
+        "title": "إنشاء مشروعك الأول",
+        "instructions": "أنشئ مشروعاً جديداً باسم 'تطبيق المتجر' بمفتاح اختصار SHOP، واختر له قالب Scrum لتمكين العمل بنظام الـ Sprints.",
+        "validation_rules": {
+          "project_name": "تطبيق المتجر",
+          "project_key": "SHOP",
+          "template": "scrum"
+        }
+      }
+    },
+    {
+      "id": "module-2",
+      "order": 2,
+      "level": "مبتدئ",
+      "title": "الوحدة 2: أنواع المهام والتسلسل الهرمي (Issue Types / Work Items)",
+      "summary": "التمييز بين أنواع البطاقات في Jira وفهم الحقول الأساسية والتصنيفات لتنظيم المهام بدقة.",
+      "concepts": [
+        {
+          "term": "Work Items Hierarchy",
+          "description": "التسلسل القياسي يبدأ بـ Epic (ميزة أو هدف كبير)، تندرج تحته Story (متطلب من منظور المستخدم) أو Task (مهمة تقنية/إدارية) أو Bug (خلل برمجي)، ويمكن تقسيمها إلى Sub-tasks."
+        },
+        {
+          "term": "Core Fields",
+          "description": "الحقول الأساسية تشمل: العنوان (Summary)، الوصف (Description)، الأولوية (Priority)، المسؤول (Assignee)، والمُبلّغ (Reporter)."
+        },
+        {
+          "term": "Labels & Components",
+          "description": "الوسوم (Labels) تصنيفات حرة وسريعة للبحث، بينما المكونات (Components) تقسّم المشروع إلى أقسام ثابتة (مثل Backend, Frontend, Security) ويمكن تعيين قائد لكل مكون."
+        }
+      ],
+      "exercise": {
+        "title": "بناء هيكل المهام",
+        "instructions": "1) أنشئ Epic بعنوان 'نظام تسجيل الدخول'. 2) أنشئ Story بعنوان 'إنشاء صفحة تسجيل دخول بالبريد الإلكتروني' واربطها بالـ Epic السابق وأضف لها Component باسم 'Frontend'، ثم أضف بداخلها Sub-task بعنوان 'تصميم واجهة الحقول'. 3) أنشئ Bug بعنوان 'زر الدخول لا يستجيب على الهاتف' بأولوية High ووسم (Label) باسم 'mobile'.",
+        "validation_rules": {
+          "epic_exists": true,
+          "story_linked_to_epic": true,
+          "story_component": "Frontend",
+          "subtask_under_story": true,
+          "bug_priority": "High",
+          "bug_label": "mobile"
+        }
+      }
+    },
+    {
+      "id": "module-3",
+      "order": 3,
+      "level": "مبتدئ",
+      "title": "الوحدة 3: إدارة الـ Backlog وتخطيط الـ Sprints",
+      "summary": "كيفية ترتيب قائمة الأعمال، تقدير الجهد باستخدام Story Points، وتخطيط وبدء سبرنت فعّال.",
+      "concepts": [
+        {
+          "term": "Product Backlog & Refinement",
+          "description": "قائمة الأعمال المرتبة بالأولوية؛ الأهم في الأعلى. تتطلب تنقيحاً مستمراً (Backlog Refinement) لتوضيح المتطلبات قبل دخولها للسبرنت."
+        },
+        {
+          "term": "Story Points",
+          "description": "تقدير نسبي لحجم التعقيد والجهد والمخاطرة باستخدام متتالية فيبوناتشي (1, 2, 3, 5, 8, 13) وليس عدد ساعات حرفي."
+        },
+        {
+          "term": "Sprint & Sprint Goal",
+          "description": "فترة زمنية ثابتة (غالباً أسبوعان) يلتزم الفريق خلالها بإنجاز مهام محددة لتحقيق هدف واضح يُكتب في حقل Sprint Goal."
+        }
+      ],
+      "exercise": {
+        "title": "تخطيط وإطلاق Sprint 1",
+        "instructions": "1) رتب الـ Backlog بحيث يكون الـ Bug في المرتبة الأولى. 2) أعطِ الـ Story تقدير 5 Story Points والـ Bug تقدير 2 Story Points. 3) أنشئ سبرنت باسم 'Sprint 1' بهدف 'إطلاق وتسوية تسجيل الدخول' لمدة أسبوعين، اسحب المهمتين إليه، ثم اضغط Start Sprint.",
+        "validation_rules": {
+          "bug_is_top_priority_in_backlog": true,
+          "story_points": 5,
+          "bug_points": 2,
+          "sprint_name": "Sprint 1",
+          "sprint_has_goal": true,
+          "sprint_status": "active",
+          "sprint_issues_count": 2
+        }
+      }
+    },
+    {
+      "id": "module-4",
+      "order": 4,
+      "level": "مبتدئ",
+      "title": "الوحدة 4: سير العمل وإدارة اللوحة النشطة (Workflows & Active Board)",
+      "summary": "إدارة تدفق المهام اليومي عبر الأعمدة، استخدام Swimlanes، وإغلاق السبرنت بطريقة سليمة.",
+      "concepts": [
+        {
+          "term": "Workflow, Statuses & Transitions",
+          "description": "سير العمل هو المسار الذي تمر به البطاقة عبر حالات (To Do, In Progress, In Review, Done)، وتسمى حركة البطاقة بين حالتين انتقالاً (Transition)."
+        },
+        {
+          "term": "WIP Limits & Swimlanes",
+          "description": "حدود العمل الجاري (WIP Limits) تمنع تكدس المهام في عمود واحد، بينما تقسّم الـ Swimlanes اللوحة أفقياً (حسب الـ Epic أو المسؤول أو الأولوية)."
+        },
+        {
+          "term": "Complete Sprint",
+          "description": "عند إغلاق السبرنت، تُؤرشف المهام المكتملة (Done) وتُرحّل المهام غير المكتملة إلى الـ Backlog أو إلى السبرنت القادم."
+        }
+      ],
+      "exercise": {
+        "title": "إدارة اللوحة وإغلاق السبرنت",
+        "instructions": "1) عيّن نفسك كـ Assignee للـ Bug وانقله إلى In Progress ثم Done. 2) انقل الـ Story إلى In Progress فقط. 3) أغلق Sprint 1 مع ترحيل المهام غير المكتملة إلى الـ Backlog.",
+        "validation_rules": {
+          "bug_assignee_set": true,
+          "bug_status": "Done",
+          "story_returned_to_backlog": true,
+          "sprint_status": "completed"
+        }
+      }
+    },
+    {
+      "id": "module-5",
+      "order": 5,
+      "level": "متوسط",
+      "title": "الوحدة 5: البحث المتقدم والفلاتر ولغة JQL",
+      "summary": "إتقان البحث الدقيق عن المهام، حفظ الفلاتر، وكتابة استعلامات JQL احترافية.",
+      "concepts": [
+        {
+          "term": "Quick Filters & Saved Filters",
+          "description": "الفلاتر السريعة تصفّي اللوحة فوراً (مثل Only My Issues)، بينما الفلاتر المحفوظة (Saved Filters) يمكن مشاركتها مع الفريق أو استخدامها في التقارير ولوحات المعلومات."
+        },
+        {
+          "term": "JQL (Jira Query Language)",
+          "description": "لغة استعلام نصية قوية تتكون من: الحقل (Field) + المعامل (Operator) + القيمة (Value)، مثل: project = 'SHOP' AND type = Bug AND priority IN (High, Highest) ORDER BY created DESC."
+        },
+        {
+          "term": "Filter Subscriptions",
+          "description": "ميزة تتيح إرسال نتائج فلتر معين تلقائياً عبر البريد الإلكتروني بشكل دوري (يومياً أو أسبوعياً) لمتابعة المهام الحرجة."
+        }
+      ],
+      "exercise": {
+        "title": "كتابة استعلام JQL وحفظ فلتر",
+        "instructions": "اكتب استعلام JQL يعرض فقط المهام داخل مشروع SHOP التي نوعها Bug وحالتها Done، ثم احفظه كفلتر باسم 'الأخطاء المحلولة'.",
+        "validation_rules": {
+          "jql_matches": {
+            "project": "SHOP",
+            "type": "Bug",
+            "status": "Done"
+          },
+          "saved_filter_name": "الأخطاء المحلولة"
+        }
+      }
+    },
+    {
+      "id": "module-6",
+      "order": 6,
+      "level": "متوسط",
+      "title": "الوحدة 6: التعاون وربط المهام (Collaboration & Issue Linking)",
+      "summary": "تنظيم التواصل داخل البطاقات وإدارة الاعتماديات (Dependencies) بين المهام المختلفة.",
+      "concepts": [
+        {
+          "term": "Issue Links",
+          "description": "ربط المهام بعلاقات منطقية واضحة: blocks (يمنع)، is blocked by (متوقف بسبب)، duplicates (مكرر لـ)، وrelates to (مرتبط بـ)."
+        },
+        {
+          "term": "Mentions, Watchers & Attachments",
+          "description": "استخدام @mention للإشارة لعضو في التعليقات، وإضافة مراقبين (Watchers) لتلقي الإشعارات، وإرفاق لقطات الشاشة والملفات."
+        },
+        {
+          "term": "Clone, Move & Bulk Change",
+          "description": "استنساخ مهمة متكررة (Clone)، نقل مهمة لمشروع آخر (Move)، أو تعديل عشرات المهام دفعة واحدة (Bulk Change)."
+        }
+      ],
+      "exercise": {
+        "title": "إدارة الاعتماديات والتعاون",
+        "instructions": "1) أنشئ Task بعنوان 'اختبار أمان صفحة الدخول'. 2) اربطها بمهمة 'إنشاء صفحة تسجيل دخول بالبريد الإلكتروني' بعلاقة is blocked by. 3) أضف تعليقاً يحتوي على إشارة @qa_lead وأضف نفسك كمراقب (Watcher).",
+        "validation_rules": {
+          "task_created": "اختبار أمان صفحة الدخول",
+          "link_type": "is blocked by",
+          "comment_has_mention": true,
+          "watcher_added": true
+        }
+      }
+    },
+    {
+      "id": "module-7",
+      "order": 7,
+      "level": "متوسط",
+      "title": "الوحدة 7: التخطيط الزمني والإصدارات (Timeline / Roadmap & Releases)",
+      "summary": "تخطيط الجدول الزمني للـ Epics وإدارة إصدارات المنتج (Versions / Releases) وتوليد ملاحظات الإصدار.",
+      "concepts": [
+        {
+          "term": "Timeline (Roadmap)",
+          "description": "عرض زمني شبيه بمخطط جانت (Gantt) لتحديد تواريخ البداية والنهاية للـ Epics وتوضيح الاعتماديات بينها على مستوى الأشهر."
+        },
+        {
+          "term": "Releases & Fix Versions",
+          "description": "تجميع المهام ضمن إصدار محدد (مثل v1.0) عبر حقل Fix Version لمتابعة نسبة إنجاز الإصدار وتوليد Release Notes تلقائياً."
+        }
+      ],
+      "exercise": {
+        "title": "تخطيط إصدار v1.0",
+        "instructions": "1) في عرض Timeline، حدد تاريخ بداية ونهاية لـ Epic 'نظام تسجيل الدخول'. 2) أنشئ إصداراً جديداً (Release) باسم 'v1.0'. 3) اربط مهمة الـ Bug المحلولة بالإصدار v1.0 عبر حقل Fix Version.",
+        "validation_rules": {
+          "epic_dates_set": true,
+          "release_name": "v1.0",
+          "bug_fix_version": "v1.0"
+        }
+      }
+    },
+    {
+      "id": "module-8",
+      "order": 8,
+      "level": "متوسط",
+      "title": "الوحدة 8: التقارير ولوحات المعلومات (Reports & Dashboards)",
+      "summary": "قراءة مؤشرات الأداء الرشيق (Agile Metrics) وبناء لوحة معلومات مخصصة لمتابعة حالة المشروع.",
+      "concepts": [
+        {
+          "term": "Burndown & Burnup Charts",
+          "description": "مخطط Burndown يوضح مقدار العمل المتبقي مقارنة بالوقت المتبقي في السبرنت، بينما يوضح Burnup العمل المنجز مقارنة بتغيّر نطاق العمل (Scope)."
+        },
+        {
+          "term": "Velocity & Cumulative Flow Diagram (CFD)",
+          "description": "الـ Velocity يقيس متوسط Story Points التي ينجزها الفريق في كل سبرنت لتحسين التخطيط المستقبلي، بينما يكشف CFD الاختناقات (Bottlenecks) في لوحات Kanban."
+        },
+        {
+          "term": "Dashboards & Gadgets",
+          "description": "لوحات مخصصة تجمع أدوات مرئية (Gadgets) مثل: Pie Chart، Filter Results، وAssigned to Me لمتابعة المشروع من شاشة واحدة."
+        }
+      ],
+      "exercise": {
+        "title": "بناء لوحة متابعة للمشروع",
+        "instructions": "أنشئ لوحة معلومات (Dashboard) باسم 'ملخص مشروع المتجر' وأضف إليها أداتين (Gadgets): الأولى 'Pie Chart' لتوزيع المهام حسب الحالة (Status)، والثانية 'Filter Results' مرتبطة بفلتر 'الأخطاء المحلولة'.",
+        "validation_rules": {
+          "dashboard_name": "ملخص مشروع المتجر",
+          "gadgets_count": 2,
+          "has_pie_chart_by_status": true,
+          "has_filter_results_gadget": true
+        }
+      }
+    },
+    {
+      "id": "module-9",
+      "order": 9,
+      "level": "متقدم",
+      "title": "الوحدة 9: الأتمتة بدون كود (Jira Automation)",
+      "summary": "بناء قواعد أتمتة ذكية لتوفير الوقت وتقليل الأخطاء البشرية المتكررة.",
+      "concepts": [
+        {
+          "term": "Trigger -> Condition -> Action",
+          "description": "تتكون أي قاعدة أتمتة في Jira من 3 أجزاء: المُشغّل (متى تعمل القاعدة؟)، الشرط (هل ينطبق معيار محدد؟)، والإجراء (ما الذي يجب تنفيذه تلقائياً؟)."
+        },
+        {
+          "term": "Common Automation Use Cases",
+          "description": "من أشهر الأمثلة: إغلاق الـ Story تلقائياً عند اكتمال جميع الـ Sub-tasks، أو تعيين الـ Bugs تلقائياً لقائد فريق الجودة، أو إرسال تنبيه عند تأخر مهمة."
+        }
+      ],
+      "exercise": {
+        "title": "إنشاء قاعدة أتمتة تلقائية",
+        "instructions": "أنشئ قاعدة أتمتة (Automation Rule): المُشغّل (Trigger) عند إنشاء مهمة (Issue Created)، الشرط (Condition) أن يكون نوع المهمة Bug والأولوية High، والإجراء (Action) تعيين المسؤول تلقائياً إلى 'qa_lead' وإضافة تعليق تلقائي 'تم التصعيد لفريق الجودة'.",
+        "validation_rules": {
+          "trigger": "issue_created",
+          "condition_type": "Bug",
+          "condition_priority": "High",
+          "action_assign": "qa_lead",
+          "action_comment": true
+        }
+      }
+    },
+    {
+      "id": "module-10",
+      "order": 10,
+      "level": "متقدم",
+      "title": "الوحدة 10: الصلاحيات والتخصيص والتكامل مع Git (Admin & DevOps Integrations)",
+      "summary": "فهم صلاحيات الفرق، الحقول المخصصة، وربط Jira بـ GitHub/Git لتحديث المهام تلقائياً من الكود.",
+      "concepts": [
+        {
+          "term": "Roles & Permission Schemes",
+          "description": "التحكم في من يحق له إنشاء المهام أو تعديلها أو حذفها أو إغلاق السبرنت عبر أدوار المشروع (Administrators, Developers, Viewers)."
+        },
+        {
+          "term": "Custom Fields & Screens",
+          "description": "إضافة حقول مخصصة تناسب طبيعة عمل الفريق (مثل: Environment أو Severity) وتحديد الشاشات التي تظهر فيها."
+        },
+        {
+          "term": "Git/GitHub Integration & Smart Commits",
+          "description": "عند تضمين مفتاح المهمة في اسم الفرع أو رسالة الـ Commit (مثل: SHOP-3 #in-progress)، يربط Jira الكود والـ Pull Requests تلقائياً بالبطاقة ويحدّث حالتها."
+        }
+      ],
+      "exercise": {
+        "title": "تفعيل التكامل البرمجي والصلاحيات",
+        "instructions": "1) أضف حقلاً مخصصاً (Custom Field) باسم 'Environment' بقيم (Dev, Staging, Prod). 2) اربط فرع Git باسم 'feature/SHOP-2-login' بمهمة الـ Story لمحاكاة Smart Commit ونقلها تلقائياً إلى In Review.",
+        "validation_rules": {
+          "custom_field_name": "Environment",
+          "git_branch_linked": "feature/SHOP-2-login",
+          "story_auto_transitioned_to": "In Review"
+        }
+      }
+    }
+  ],
+  "capstone_project": {
+    "id": "capstone-final",
+    "title": "المشروع الختامي الشامل: إطلاق ميزة سلة المشتريات (v2.0)",
+    "scenario": "أنت تدير إطلاق ميزة 'سلة المشتريات' في تطبيق المتجر. نفّذ دورة عمل كاملة تجمع كل ما تعلمته من تخطيط وأتمتة وتكامل وإصدار.",
+    "tasks": [
+      "أنشئ Epic باسم 'سلة المشتريات' وحدد له تاريخ بداية ونهاية في الـ Timeline.",
+      "أنشئ 3 مهام مرتبطة بالـ Epic: Story (إضافة منتج للسلة)، Task (ربط واجهة السلة بالخادم)، وBug (السعر الإجمالي لا يتحدث عند الحذف) بأولوية Highest.",
+      "اربط الـ Task بالـ Story بعلاقة blocks، وقدّر جميع المهام بـ Story Points مناسبة.",
+      "أنشئ إصداراً باسم 'v2.0' واربط المهام الثلاث به عبر Fix Version.",
+      "أنشئ Sprint 2، اسحب المهام الثلاث إليه، وابدأ السبرنت.",
+      "انقل الـ Bug والـ Task إلى Done، وأبقِ الـ Story في In Review، ثم أغلق السبرنت مع ترحيل المتبقي إلى الـ Backlog.",
+      "استخدم JQL لاستخراج جميع مهام الإصدار v2.0 المكتملة فقط."
+    ],
+    "validation_rules": {
+      "epic_name": "سلة المشتريات",
+      "epic_has_timeline_dates": true,
+      "linked_issues_count": 3,
+      "has_blocks_link": true,
+      "all_issues_estimated": true,
+      "release_version": "v2.0",
+      "sprint_completed": "Sprint 2",
+      "done_count": 2,
+      "backlog_returned_count": 1,
+      "final_jql_verified": true
+    }
+  }
+}

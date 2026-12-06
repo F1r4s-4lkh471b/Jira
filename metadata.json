@@ -1,0 +1,6 @@
+{
+  "name": "أكاديمية Jira التفاعلية",
+  "description": "الدليل التفاعلي الشامل لتعلم Atlassian Jira من الصفر حتى الاحتراف مع محاكاة عملية متكاملة باللغة العربية.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
