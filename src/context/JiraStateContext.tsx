@@ -5,6 +5,7 @@ import {
   IssuePriority,
   IssueStatus,
   IssueType,
+  JiraActivityItem,
   JiraAutomationRule,
   JiraCustomField,
   JiraDashboard,
@@ -16,15 +17,35 @@ import {
   JiraRelease,
   JiraSprint,
   JiraState,
+  JiraToastMessage,
   ModuleValidationSummary,
   ProjectManagementType,
   ProjectTemplate,
+  StartSprintPayload,
   SwimlaneMode,
+  UpdateSprintInput,
 } from '../types/jira';
 import curriculumData from '../data/curriculum.json';
 import { validateModule } from '../utils/validation';
 import { toggleLessonInList } from '../utils/progress';
 import { createInitialSandboxState } from '../utils/sandboxState';
+import { getNextIssueKey, hydrateJiraState } from '../utils/workItemHelpers';
+import {
+  recordRecentId,
+  removeRecentIds,
+  toggleStarredId,
+} from '../utils/globalNavHelpers';
+import {
+  DEFAULT_SIMULATOR_SETTINGS,
+  OPTIONAL_PROJECT_TABS_STORAGE_KEY,
+  OptionalProjectTabId,
+  SIMULATOR_SETTINGS_STORAGE_KEY,
+  SimulatorSettings,
+  UpdateProjectInput,
+  hydrateOptionalProjectTabs,
+  hydrateSimulatorSettings,
+  toggleOptionalProjectTabList,
+} from '../utils/simulatorSettingsHelpers';
 
 export interface CreateProjectInput {
   name: string;
@@ -38,6 +59,7 @@ export interface CreateIssueInput {
   type: IssueType;
   summary: string;
   description?: string;
+  status?: IssueStatus;
   priority?: IssuePriority;
   assignee?: string | null;
   labels?: string[];
@@ -48,16 +70,26 @@ export interface CreateIssueInput {
   sprintId?: string | null;
   fixVersion?: string | null;
   customFieldValues?: Record<string, string>;
+  suppressToast?: boolean;
 }
 
 export interface CreateSprintInput {
+  projectId?: string;
   name: string;
   goal: string;
   durationWeeks?: number;
+  duration?: string;
 }
+
+export type { UpdateSprintInput, StartSprintPayload };
 
 interface JiraContextValue {
   state: JiraState;
+  workItems: JiraIssue[];
+  recentActivity: JiraActivityItem[];
+  recentItemIds: string[];
+  recentProjectIds: string[];
+  starredProjectIds: string[];
   curriculum: typeof curriculumData;
   activeProject: JiraProject | null;
   projectIssues: JiraIssue[];
@@ -65,15 +97,24 @@ interface JiraContextValue {
   epics: JiraIssue[];
   validationByModule: Record<string, ModuleValidationSummary>;
   currentModuleValidation: ModuleValidationSummary;
-  // UI Modals
+  // UI Modals & Toast
   isProjectModalOpen: boolean;
   setProjectModalOpen: (open: boolean) => void;
   isCreateIssueModalOpen: boolean;
+  isCreateModalOpen: boolean;
   createIssueDefaults: Partial<CreateIssueInput> | null;
   openCreateIssueModal: (defaults?: Partial<CreateIssueInput>) => void;
+  openCreateModal: (defaults?: Partial<CreateIssueInput>) => void;
   closeCreateIssueModal: () => void;
+  closeCreateModal: () => void;
   selectedIssueId: string | null;
+  selectedWorkItemId: string | null;
   setSelectedIssueId: (id: string | null) => void;
+  openWorkItem: (itemId: string) => void;
+  closeWorkItem: () => void;
+  toast: JiraToastMessage | null;
+  showToast: (toast: Omit<JiraToastMessage, 'id'>) => void;
+  dismissToast: () => void;
   // Navigation & View
   activeLessonId: string;
   completedLessonIds: string[];
@@ -84,18 +125,40 @@ interface JiraContextValue {
   setSwimlaneMode: (mode: SwimlaneMode) => void;
   // Actions
   createProject: (input: CreateProjectInput) => JiraProject;
+  updateProject: (projectId: string, input: UpdateProjectInput) => boolean;
+  deleteProject: (projectId: string) => boolean;
   selectProject: (projectId: string) => void;
+  toggleStarProject: (projectId: string) => void;
+  // Optional Horizontal Project Tabs & Simulator Settings
+  enabledOptionalTabs: OptionalProjectTabId[];
+  toggleOptionalProjectTab: (tabId: OptionalProjectTabId) => { added: boolean };
+  enableOptionalProjectTab: (tabId: OptionalProjectTabId) => void;
+  simulatorSettings: SimulatorSettings;
+  updateSimulatorSettings: (
+    updater:
+      | Partial<SimulatorSettings>
+      | ((prev: SimulatorSettings) => SimulatorSettings)
+  ) => void;
+  resetDemoDataOnly: () => void;
+  recordRecentItem: (itemId: string) => void;
   createIssue: (input: CreateIssueInput) => JiraIssue | null;
+  createWorkItem: (input: CreateIssueInput) => JiraIssue | null;
   updateIssue: (issueId: string, updates: Partial<JiraIssue>) => void;
+  updateWorkItem: (issueId: string, updates: Partial<JiraIssue>) => void;
   deleteIssue: (issueId: string) => void;
+  deleteWorkItem: (issueId: string) => void;
+  addSubtask: (parentId: string, title: string) => JiraIssue | null;
+  toggleSubtask: (parentId: string, subtaskId: string) => void;
   reorderIssueInList: (issueId: string, direction: 'up' | 'down') => void;
   reorderIssueToTop: (issueId: string) => void;
   moveIssueBefore: (draggedId: string, targetId: string) => void;
   moveIssueToSprint: (issueId: string, sprintId: string | null) => void;
-  createSprint: (input: CreateSprintInput) => JiraSprint | null;
-  updateSprint: (sprintId: string, updates: Partial<JiraSprint>) => void;
-  startSprint: (sprintId: string, updates?: Partial<CreateSprintInput>) => void;
-  completeSprint: (sprintId: string, incompleteDestinationId: string | null) => void;
+  moveWorkItemToSprint: (itemId: string, targetSprintId: string | null, targetIndex?: number) => void;
+  createSprint: (projectIdOrInput: string | CreateSprintInput) => JiraSprint | null;
+  updateSprint: (sprintId: string, updates: UpdateSprintInput) => void;
+  deleteSprint: (sprintId: string) => void;
+  startSprint: (sprintId: string, payload?: StartSprintPayload | Partial<CreateSprintInput>) => void;
+  completeSprint: (sprintId: string, moveIncompleteTo: 'backlog' | string | null) => void;
   // Phase 2 Actions (Modules 5-8)
   setActiveJqlQuery: (query: string) => void;
   saveFilter: (name: string, jql: string) => JiraFilter;
@@ -103,6 +166,7 @@ interface JiraContextValue {
   addIssueLink: (sourceIssueId: string, targetIssueId: string, type: IssueLinkType) => JiraIssueLink | null;
   removeIssueLink: (linkId: string) => void;
   addIssueComment: (issueId: string, text: string) => void;
+  addComment: (issueId: string, text: string) => void;
   toggleIssueWatcher: (issueId: string, userId?: string) => void;
   createRelease: (name: string, releaseDate?: string) => JiraRelease | null;
   updateReleaseStatus: (releaseId: string, status: 'unreleased' | 'released') => void;
@@ -139,8 +203,8 @@ interface JiraContextValue {
   toggleLessonTheme: () => void;
 }
 
-const STORAGE_KEY = 'jira_academy_rtl_state_v1';
-const SANDBOX_STORAGE_KEY = 'jira_academy_sandbox_state_v1';
+const STORAGE_KEY = 'jira_academy_rtl_state_v2';
+const SANDBOX_STORAGE_KEY = 'jira_academy_sandbox_state_v2';
 const COMPLETED_LESSONS_KEY = 'jira_academy_completed_lessons_v1';
 const QUIZ_ANSWERS_KEY = 'jira_academy_quiz_answers_v1';
 const LESSON_THEME_KEY = 'jira_academy_lesson_theme_v1';
@@ -148,9 +212,9 @@ const LESSON_THEME_KEY = 'jira_academy_lesson_theme_v1';
 const INITIAL_USERS = [
   {
     id: 'user-1',
-    name: 'Ahmed Al-Mohandes (You)',
+    name: 'Firas Omar (You)',
     role: 'Product Owner / Developer',
-    avatarInitials: 'AM',
+    avatarInitials: 'FO',
   },
   {
     id: 'qa_lead',
@@ -181,12 +245,79 @@ function getFirstLessonIdForModule(moduleId: string): string {
 }
 
 function getInitialState(): JiraState {
+  const now = new Date().toISOString();
+  const starterProjectId = 'proj-kan-starter';
   return {
     currentUser: INITIAL_USERS[0],
     users: INITIAL_USERS,
-    projects: [],
-    activeProjectId: null,
-    issues: [],
+    projects: [
+      {
+        id: starterProjectId,
+        name: 'Jira Project',
+        key: 'KAN',
+        template: 'kanban',
+        managementType: 'team-managed',
+        lead: INITIAL_USERS[0].id,
+        createdAt: now,
+      },
+    ],
+    activeProjectId: starterProjectId,
+    issues: [
+      {
+        id: 'kan-issue-1',
+        key: 'KAN-1',
+        projectId: starterProjectId,
+        type: 'Task',
+        summary: 'Task 1',
+        description: 'Initial starter task on the Jira Project board.',
+        status: 'To Do',
+        priority: 'Medium',
+        assignee: null,
+        reporter: INITIAL_USERS[0].id,
+        labels: [],
+        components: [],
+        storyPoints: null,
+        epicId: null,
+        parentId: null,
+        sprintId: null,
+        fixVersion: null,
+        dueDate: '2026-12-07',
+        order: 10,
+        watchers: [],
+        comments: [],
+        gitBranches: [],
+        customFieldValues: {},
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        id: 'kan-issue-2',
+        key: 'KAN-2',
+        projectId: starterProjectId,
+        type: 'Story',
+        summary: 'Task 2',
+        description: 'Second starter work item in progress on the board.',
+        status: 'In Progress',
+        priority: 'Medium',
+        assignee: null,
+        reporter: INITIAL_USERS[0].id,
+        labels: [],
+        components: [],
+        storyPoints: null,
+        epicId: null,
+        parentId: null,
+        sprintId: null,
+        fixVersion: null,
+        dueDate: '2026-12-12',
+        order: 20,
+        watchers: [],
+        comments: [],
+        gitBranches: [],
+        customFieldValues: {},
+        createdAt: now,
+        updatedAt: now,
+      },
+    ],
     sprints: [],
     links: [],
     filters: [],
@@ -195,8 +326,35 @@ function getInitialState(): JiraState {
     dashboards: [],
     automationRules: [],
     customFields: [],
+    recentActivity: [
+      {
+        id: 'act-init-2',
+        action: 'updated',
+        issueId: 'kan-issue-2',
+        issueKey: 'KAN-2',
+        summary: 'Task 2',
+        detail: 'Status set to In Progress',
+        projectId: starterProjectId,
+        actorName: INITIAL_USERS[0].name,
+        timestamp: now,
+      },
+      {
+        id: 'act-init-1',
+        action: 'created',
+        issueId: 'kan-issue-1',
+        issueKey: 'KAN-1',
+        summary: 'Task 1',
+        detail: 'Task',
+        projectId: starterProjectId,
+        actorName: INITIAL_USERS[0].name,
+        timestamp: now,
+      },
+    ],
+    recentItemIds: ['kan-issue-2', 'kan-issue-1'],
+    recentProjectIds: [starterProjectId],
+    starredProjectIds: [],
     activeModuleId: 'module-0',
-    activeView: 'backlog',
+    activeView: 'board',
     swimlaneMode: 'none',
   };
 }
@@ -205,29 +363,29 @@ const JiraStateContext = createContext<JiraContextValue | null>(null);
 
 export const JiraStateProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [courseState, setCourseState] = useState<JiraState>(() => {
+    const fallback = getInitialState();
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        const parsed = JSON.parse(saved);
-        return { ...getInitialState(), ...parsed };
+        return hydrateJiraState(JSON.parse(saved), fallback);
       }
     } catch {
       // Fallback to clean state
     }
-    return getInitialState();
+    return fallback;
   });
 
   const [sandboxState, setSandboxState] = useState<JiraState>(() => {
+    const fallback = createInitialSandboxState();
     try {
       const saved = localStorage.getItem(SANDBOX_STORAGE_KEY);
       if (saved) {
-        const parsed = JSON.parse(saved);
-        return { ...createInitialSandboxState(), ...parsed };
+        return hydrateJiraState(JSON.parse(saved), fallback);
       }
     } catch {
       // Fallback to initial sandbox state
     }
-    return createInitialSandboxState();
+    return fallback;
   });
 
   const [isSandboxMode, setIsSandboxMode] = useState<boolean>(false);
@@ -286,7 +444,65 @@ export const JiraStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [isProjectModalOpen, setProjectModalOpen] = useState(false);
   const [isCreateIssueModalOpen, setCreateIssueModalOpen] = useState(false);
   const [createIssueDefaults, setCreateIssueDefaults] = useState<Partial<CreateIssueInput> | null>(null);
-  const [selectedIssueId, setSelectedIssueId] = useState<string | null>(null);
+  const [selectedIssueId, setSelectedIssueIdState] = useState<string | null>(null);
+  const [toast, setToast] = useState<JiraToastMessage | null>(null);
+  const toastTimerRef = React.useRef<number | null>(null);
+
+  const dismissToast = () => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = null;
+    }
+    setToast(null);
+  };
+
+  const showToast = (nextToast: Omit<JiraToastMessage, 'id'>) => {
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    const toastObj: JiraToastMessage = {
+      ...nextToast,
+      id: `toast-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    };
+    setToast(toastObj);
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast((current) => (current?.id === toastObj.id ? null : current));
+      toastTimerRef.current = null;
+    }, 5500);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  const recordRecentItem = (itemId: string) => {
+    setState((prev) => {
+      if (!prev.issues.some((i) => i.id === itemId)) return prev;
+      return {
+        ...prev,
+        recentItemIds: recordRecentId(prev.recentItemIds, itemId),
+      };
+    });
+  };
+
+  const setSelectedIssueId = (id: string | null) => {
+    setSelectedIssueIdState(id);
+    if (id) {
+      recordRecentItem(id);
+    }
+  };
+
+  const openWorkItem = (itemId: string) => {
+    setSelectedIssueId(itemId);
+  };
+
+  const closeWorkItem = () => {
+    setSelectedIssueIdState(null);
+  };
 
   useEffect(() => {
     try {
@@ -352,10 +568,97 @@ export const JiraStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     setIsSandboxMode(false);
   };
 
+  const [enabledOptionalTabs, setEnabledOptionalTabs] = useState<OptionalProjectTabId[]>(() => {
+    try {
+      const saved = localStorage.getItem(OPTIONAL_PROJECT_TABS_STORAGE_KEY);
+      if (saved) {
+        return hydrateOptionalProjectTabs(JSON.parse(saved));
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return [];
+  });
+
+  const [simulatorSettings, setSimulatorSettings] = useState<SimulatorSettings>(() => {
+    try {
+      const saved = localStorage.getItem(SIMULATOR_SETTINGS_STORAGE_KEY);
+      if (saved) {
+        return hydrateSimulatorSettings(JSON.parse(saved));
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return hydrateSimulatorSettings(DEFAULT_SIMULATOR_SETTINGS);
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        OPTIONAL_PROJECT_TABS_STORAGE_KEY,
+        JSON.stringify(enabledOptionalTabs)
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }, [enabledOptionalTabs]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        SIMULATOR_SETTINGS_STORAGE_KEY,
+        JSON.stringify(simulatorSettings)
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  }, [simulatorSettings]);
+
+  const toggleOptionalProjectTab = (
+    tabId: OptionalProjectTabId
+  ): { added: boolean } => {
+    const result = toggleOptionalProjectTabList(enabledOptionalTabs, tabId);
+    setEnabledOptionalTabs(result.nextTabs);
+    return { added: result.added };
+  };
+
+  const enableOptionalProjectTab = (tabId: OptionalProjectTabId) => {
+    setEnabledOptionalTabs((prev) =>
+      prev.includes(tabId) ? prev : [...prev, tabId]
+    );
+  };
+
+  const updateSimulatorSettings = (
+    updater:
+      | Partial<SimulatorSettings>
+      | ((prev: SimulatorSettings) => SimulatorSettings)
+  ) => {
+    setSimulatorSettings((prev) =>
+      typeof updater === 'function' ? updater(prev) : { ...prev, ...updater }
+    );
+  };
+
   const resetSandboxState = () => {
     const fresh = createInitialSandboxState();
     setSandboxState(fresh);
     setSelectedIssueId(null);
+  };
+
+  const resetDemoDataOnly = () => {
+    if (isSandboxMode) {
+      setSandboxState(createInitialSandboxState());
+    } else {
+      const freshCourse = getInitialState();
+      setCourseState((prev) => ({
+        ...freshCourse,
+        activeModuleId: prev.activeModuleId,
+      }));
+    }
+    setSelectedIssueId(null);
+    showToast({
+      message: 'Demo workspace data restored (lesson progress preserved)',
+      tone: 'success',
+    });
   };
 
   const toggleLessonCompleted = (lessonId: string) => {
@@ -426,7 +729,9 @@ export const JiraStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
     setState((prev) => {
       let nextView = prev.activeView;
-      if (moduleId === 'module-1' || moduleId === 'module-2' || moduleId === 'module-3') {
+      if (moduleId === 'module-0' || moduleId === 'module-0b' || moduleId === 'module-1') {
+        nextView = 'board';
+      } else if (moduleId === 'module-2' || moduleId === 'module-3') {
         nextView = 'backlog';
       } else if (moduleId === 'module-4') {
         nextView = 'board';
@@ -477,13 +782,122 @@ export const JiraStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       ...prev,
       projects: [...prev.projects, newProj],
       activeProjectId: newProj.id,
+      recentProjectIds: recordRecentId(prev.recentProjectIds, newProj.id),
     }));
 
     return newProj;
   };
 
+  const updateProject = (projectId: string, input: UpdateProjectInput): boolean => {
+    const cleanName = input.name.trim();
+    const cleanKey = input.key.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!cleanName || cleanKey.length < 2) return false;
+
+    const existing = state.projects.find((p) => p.id === projectId);
+    if (!existing) return false;
+
+    const oldKey = existing.key.toUpperCase();
+    setState((prev) => ({
+      ...prev,
+      projects: prev.projects.map((p) =>
+        p.id === projectId
+          ? {
+              ...p,
+              name: cleanName,
+              key: cleanKey,
+              template: input.template,
+            }
+          : p
+      ),
+      issues:
+        oldKey !== cleanKey
+          ? prev.issues.map((iss) => {
+              if (iss.projectId !== projectId) return iss;
+              const match = iss.key.match(/-(\d+)$/);
+              return match ? { ...iss, key: `${cleanKey}-${match[1]}` } : iss;
+            })
+          : prev.issues,
+    }));
+
+    showToast({
+      message: `Updated space "${cleanName}" (${cleanKey})`,
+      tone: 'success',
+    });
+    return true;
+  };
+
+  const deleteProject = (projectId: string): boolean => {
+    if (state.projects.length <= 1) {
+      showToast({
+        message: 'At least one space must remain in the workspace',
+        tone: 'warning',
+      });
+      return false;
+    }
+
+    const target = state.projects.find((p) => p.id === projectId);
+    if (!target) return false;
+
+    const removedIssueIds = new Set(
+      state.issues.filter((i) => i.projectId === projectId).map((i) => i.id)
+    );
+
+    setState((prev) => {
+      const remainingProjects = prev.projects.filter((p) => p.id !== projectId);
+      const nextActiveProjectId =
+        prev.activeProjectId === projectId
+          ? remainingProjects[0]?.id || null
+          : prev.activeProjectId;
+
+      return {
+        ...prev,
+        projects: remainingProjects,
+        activeProjectId: nextActiveProjectId,
+        issues: prev.issues.filter((i) => i.projectId !== projectId),
+        sprints: prev.sprints.filter((s) => s.projectId !== projectId),
+        releases: prev.releases.filter((r) => r.projectId !== projectId),
+        filters: prev.filters.filter((f) => f.projectId !== projectId),
+        links: prev.links.filter(
+          (l) =>
+            !removedIssueIds.has(l.sourceIssueId) &&
+            !removedIssueIds.has(l.targetIssueId)
+        ),
+        recentItemIds: removeRecentIds(prev.recentItemIds, removedIssueIds),
+        recentProjectIds: removeRecentIds(prev.recentProjectIds, [projectId]),
+        starredProjectIds: removeRecentIds(prev.starredProjectIds, [projectId]),
+      };
+    });
+
+    if (selectedIssueId && removedIssueIds.has(selectedIssueId)) {
+      setSelectedIssueIdState(null);
+    }
+
+    showToast({
+      message: `Deleted space "${target.name}" (${target.key})`,
+      tone: 'info',
+    });
+    return true;
+  };
+
   const selectProject = (projectId: string) => {
-    setState((prev) => ({ ...prev, activeProjectId: projectId }));
+    setState((prev) => {
+      if (!prev.projects.some((p) => p.id === projectId)) return prev;
+      return {
+        ...prev,
+        activeProjectId: projectId,
+        recentProjectIds: recordRecentId(prev.recentProjectIds, projectId),
+      };
+    });
+  };
+
+  const toggleStarProject = (projectId: string) => {
+    setState((prev) => {
+      if (!prev.projects.some((p) => p.id === projectId)) return prev;
+      return {
+        ...prev,
+        starredProjectIds: toggleStarredId(prev.starredProjectIds, projectId),
+      };
+    });
   };
 
   const recalculateTopBacklogFlag = (issues: JiraIssue[], projectId: string): JiraIssue[] => {
@@ -508,6 +922,17 @@ export const JiraStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const issueCounterRef = React.useRef<Record<string, number>>({});
 
+  const appendActivity = (
+    prevList: JiraActivityItem[] | undefined,
+    entry: Omit<JiraActivityItem, 'id'>
+  ): JiraActivityItem[] => {
+    const item: JiraActivityItem = {
+      ...entry,
+      id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    };
+    return [item, ...(Array.isArray(prevList) ? prevList : [])].slice(0, 40);
+  };
+
   const createIssue = (input: CreateIssueInput): JiraIssue | null => {
     const targetProject =
       state.projects.find((p) => p.id === (input.projectId || activeProject?.id)) ||
@@ -515,11 +940,14 @@ export const JiraStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     if (!targetProject) return null;
 
     const existingForProject = state.issues.filter((i) => i.projectId === targetProject.id);
+    const computedKey = getNextIssueKey(targetProject.key, existingForProject);
+    const parsedFromComputed = Number.parseInt(computedKey.split('-').pop() || '1', 10);
     const currentTracked = issueCounterRef.current[targetProject.id] || 0;
-    const nextNumber = Math.max(existingForProject.length, currentTracked) + 1;
+    const nextNumber = Math.max(parsedFromComputed, currentTracked + 1);
     issueCounterRef.current[targetProject.id] = nextNumber;
     const maxOrder =
-      existingForProject.reduce((max, i) => Math.max(max, i.order), 0) + nextNumber * 10;
+      existingForProject.reduce((max, i) => Math.max(max, i.order), 0) + 10;
+    const now = new Date().toISOString();
 
     const newIssue: JiraIssue = {
       id: `iss-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -528,7 +956,7 @@ export const JiraStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       type: input.type,
       summary: input.summary.trim(),
       description: (input.description || '').trim(),
-      status: 'To Do',
+      status: input.status || 'To Do',
       priority: input.priority || 'Medium',
       assignee: input.assignee ?? null,
       reporter: state.currentUser.id,
@@ -544,14 +972,15 @@ export const JiraStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       comments: [],
       gitBranches: [],
       customFieldValues: input.customFieldValues || {},
-      createdAt: new Date().toISOString(),
+      createdAt: now,
+      updatedAt: now,
     };
 
-    // Execute enabled Automation Rules with trigger === 'issue_created'
+    // Execute enabled Automation Rules with trigger === 'issue_created' (normalized)
     const matchingRules = state.automationRules.filter(
       (r) =>
         r.enabled &&
-        r.trigger === 'issue_created' &&
+        r.trigger.trim().toLowerCase().replace(/\s+/g, '_') === 'issue_created' &&
         (r.conditionType === 'Any' || r.conditionType === newIssue.type) &&
         (r.conditionPriority === 'Any' || r.conditionPriority === newIssue.priority)
     );
@@ -566,7 +995,7 @@ export const JiraStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           authorId: 'jira-automation',
           authorName: 'Jira Automation Bot',
           text: rule.actionComment.trim(),
-          createdAt: new Date().toISOString(),
+          createdAt: now,
         });
       }
     }
@@ -586,34 +1015,179 @@ export const JiraStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         ...prev,
         issues: updated,
         automationRules: nextRules,
+        recentItemIds: recordRecentId(prev.recentItemIds, newIssue.id),
+        recentActivity: appendActivity(prev.recentActivity, {
+          action: 'created',
+          issueId: newIssue.id,
+          issueKey: newIssue.key,
+          summary: newIssue.summary,
+          detail: `${newIssue.type} · ${newIssue.status}`,
+          projectId: targetProject.id,
+          actorName: prev.currentUser.name,
+          timestamp: now,
+        }),
       };
     });
+
+    if (!input.suppressToast) {
+      showToast({
+        message: `Work item ${newIssue.key} created`,
+        issueId: newIssue.id,
+        issueKey: newIssue.key,
+        actionLabel: 'View item',
+        tone: 'success',
+      });
+    }
 
     return newIssue;
   };
 
   const updateIssue = (issueId: string, updates: Partial<JiraIssue>) => {
+    const now = new Date().toISOString();
     setState((prev) => {
       const target = prev.issues.find((i) => i.id === issueId);
       if (!target) return prev;
-      const nextIssues = prev.issues.map((iss) =>
-        iss.id === issueId ? { ...iss, ...updates } : iss
-      );
+      const nextIssue: JiraIssue = { ...target, ...updates, updatedAt: now };
+      const nextIssues = prev.issues.map((iss) => (iss.id === issueId ? nextIssue : iss));
+
+      let detail = 'Updated fields';
+      if (updates.status && updates.status !== target.status) {
+        detail = `Status changed to ${updates.status}`;
+      } else if (updates.priority && updates.priority !== target.priority) {
+        detail = `Priority set to ${updates.priority}`;
+      } else if (updates.type && updates.type !== target.type) {
+        detail = `Work type changed to ${updates.type}`;
+      } else if (updates.assignee !== undefined && updates.assignee !== target.assignee) {
+        const assigneeName =
+          prev.users.find((u) => u.id === updates.assignee)?.name || 'Unassigned';
+        detail = `Assigned to ${assigneeName}`;
+      } else if (updates.summary && updates.summary !== target.summary) {
+        detail = 'Summary updated';
+      } else if (updates.description !== undefined && updates.description !== target.description) {
+        detail = 'Description updated';
+      } else if (updates.storyPoints !== undefined && updates.storyPoints !== target.storyPoints) {
+        detail = `Story points set to ${updates.storyPoints ?? 'Unestimated'}`;
+      } else if (updates.sprintId !== undefined && updates.sprintId !== target.sprintId) {
+        const sprintName =
+          prev.sprints.find((s) => s.id === updates.sprintId)?.name || 'Backlog';
+        detail = `Moved to ${sprintName}`;
+      }
+
       return {
         ...prev,
         issues: recalculateTopBacklogFlag(nextIssues, target.projectId),
+        recentItemIds: recordRecentId(prev.recentItemIds, nextIssue.id),
+        recentActivity: appendActivity(prev.recentActivity, {
+          action: 'updated',
+          issueId: nextIssue.id,
+          issueKey: nextIssue.key,
+          summary: nextIssue.summary,
+          detail,
+          projectId: nextIssue.projectId,
+          actorName: prev.currentUser.name,
+          timestamp: now,
+        }),
       };
     });
   };
 
   const deleteIssue = (issueId: string) => {
-    setState((prev) => ({
-      ...prev,
-      issues: prev.issues.filter((i) => i.id !== issueId && i.parentId !== issueId),
-    }));
+    const now = new Date().toISOString();
+    setState((prev) => {
+      const target = prev.issues.find((i) => i.id === issueId);
+      const removedIds = new Set(
+        prev.issues
+          .filter((i) => i.id === issueId || i.parentId === issueId)
+          .map((i) => i.id)
+      );
+      const nextActivity = (prev.recentActivity || []).filter(
+        (act) => !act.issueId || !removedIds.has(act.issueId)
+      );
+      return {
+        ...prev,
+        issues: prev.issues.filter((i) => !removedIds.has(i.id)),
+        links: prev.links.filter(
+          (l) => !removedIds.has(l.sourceIssueId) && !removedIds.has(l.targetIssueId)
+        ),
+        recentItemIds: removeRecentIds(prev.recentItemIds, removedIds),
+        recentActivity: target
+          ? appendActivity(nextActivity, {
+              action: 'deleted',
+              issueKey: target.key,
+              summary: target.summary,
+              detail: 'Work item deleted',
+              projectId: target.projectId,
+              actorName: prev.currentUser.name,
+              timestamp: now,
+            })
+          : nextActivity,
+      };
+    });
     if (selectedIssueId === issueId) {
       setSelectedIssueId(null);
     }
+  };
+
+  const addSubtask = (parentId: string, title: string): JiraIssue | null => {
+    const cleanTitle = title.trim();
+    if (!cleanTitle) return null;
+    const parent = state.issues.find((i) => i.id === parentId);
+    if (!parent) return null;
+
+    const created = createIssue({
+      projectId: parent.projectId,
+      type: 'Sub-task',
+      summary: cleanTitle,
+      status: 'To Do',
+      priority: parent.priority,
+      parentId: parent.id,
+      sprintId: parent.sprintId,
+      suppressToast: true,
+    });
+
+    if (created) {
+      const now = new Date().toISOString();
+      setState((prev) => ({
+        ...prev,
+        issues: prev.issues.map((iss) =>
+          iss.id === parent.id ? { ...iss, updatedAt: now } : iss
+        ),
+      }));
+    }
+    return created;
+  };
+
+  const toggleSubtask = (parentId: string, subtaskId: string) => {
+    const now = new Date().toISOString();
+    setState((prev) => {
+      const subtask = prev.issues.find(
+        (i) => i.id === subtaskId && i.parentId === parentId
+      );
+      if (!subtask) return prev;
+      const nextStatus: IssueStatus = subtask.status === 'Done' ? 'To Do' : 'Done';
+      return {
+        ...prev,
+        issues: prev.issues.map((iss) => {
+          if (iss.id === subtaskId) {
+            return { ...iss, status: nextStatus, updatedAt: now };
+          }
+          if (iss.id === parentId) {
+            return { ...iss, updatedAt: now };
+          }
+          return iss;
+        }),
+        recentActivity: appendActivity(prev.recentActivity, {
+          action: 'subtask_toggled',
+          issueId: subtask.id,
+          issueKey: subtask.key,
+          summary: subtask.summary,
+          detail: `Subtask marked ${nextStatus}`,
+          projectId: subtask.projectId,
+          actorName: prev.currentUser.name,
+          timestamp: now,
+        }),
+      };
+    });
   };
 
   const reorderIssueInList = (issueId: string, direction: 'up' | 'down') => {
@@ -729,28 +1303,164 @@ export const JiraStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     });
   };
 
-  const moveIssueToSprint = (issueId: string, sprintId: string | null) => {
+  const parseDurationWeeks = (
+    duration?: string,
+    startDate?: string,
+    endDate?: string,
+    fallbackWeeks: number = 2
+  ): number => {
+    if (duration) {
+      const weekMatch = duration.match(/(\d+)\s*week/i);
+      if (weekMatch) {
+        const parsed = Number.parseInt(weekMatch[1], 10);
+        if (!Number.isNaN(parsed) && parsed > 0) return parsed;
+      }
+      const dayMatch = duration.match(/(\d+)\s*day/i);
+      if (dayMatch) {
+        const parsedDays = Number.parseInt(dayMatch[1], 10);
+        if (!Number.isNaN(parsedDays) && parsedDays > 0) {
+          return Math.max(1, Math.round(parsedDays / 7));
+        }
+      }
+    }
+    if (startDate && endDate) {
+      const startMs = Date.parse(startDate);
+      const endMs = Date.parse(endDate);
+      if (!Number.isNaN(startMs) && !Number.isNaN(endMs) && endMs > startMs) {
+        return Math.max(1, Math.round((endMs - startMs) / (7 * 24 * 60 * 60 * 1000)));
+      }
+    }
+    return fallbackWeeks > 0 ? fallbackWeeks : 2;
+  };
+
+  const moveWorkItemToSprint = (
+    itemId: string,
+    targetSprintId: string | null,
+    targetIndex?: number
+  ) => {
+    const now = new Date().toISOString();
     setState((prev) => {
-      const target = prev.issues.find((i) => i.id === issueId);
+      const target = prev.issues.find((i) => i.id === itemId);
       if (!target) return prev;
-      const nextIssues = prev.issues.map((iss) =>
-        iss.id === issueId ? { ...iss, sprintId } : iss
-      );
+
+      if (
+        targetSprintId !== null &&
+        !prev.sprints.some((s) => s.id === targetSprintId)
+      ) {
+        return prev;
+      }
+
+      const targetPeers = prev.issues
+        .filter(
+          (i) =>
+            i.projectId === target.projectId &&
+            i.id !== itemId &&
+            i.sprintId === targetSprintId &&
+            i.type !== 'Epic' &&
+            i.type !== 'Sub-task' &&
+            !i.archivedInCompletedSprint
+        )
+        .sort((a, b) => a.order - b.order);
+
+      const insertAt =
+        typeof targetIndex === 'number' && !Number.isNaN(targetIndex)
+          ? Math.max(0, Math.min(targetIndex, targetPeers.length))
+          : targetPeers.length;
+
+      const reorderedTargetList = [...targetPeers];
+      reorderedTargetList.splice(insertAt, 0, {
+        ...target,
+        sprintId: targetSprintId,
+      });
+
+      const orderMap = new Map<string, number>();
+      reorderedTargetList.forEach((item, idx) => {
+        orderMap.set(item.id, (idx + 1) * 10);
+      });
+
+      const nextIssues = prev.issues.map((iss) => {
+        if (iss.id === itemId) {
+          return {
+            ...iss,
+            sprintId: targetSprintId,
+            order: orderMap.get(iss.id) ?? iss.order,
+            wasTopOfBacklog:
+              targetSprintId === null && insertAt === 0
+                ? true
+                : iss.wasTopOfBacklog,
+            updatedAt: now,
+          };
+        }
+        if (iss.parentId === itemId) {
+          return {
+            ...iss,
+            sprintId: targetSprintId,
+            updatedAt: now,
+          };
+        }
+        if (orderMap.has(iss.id)) {
+          return {
+            ...iss,
+            order: orderMap.get(iss.id)!,
+          };
+        }
+        return iss;
+      });
+
       return {
         ...prev,
         issues: recalculateTopBacklogFlag(nextIssues, target.projectId),
+        recentItemIds: recordRecentId(prev.recentItemIds, itemId),
       };
     });
   };
 
-  const createSprint = (input: CreateSprintInput): JiraSprint | null => {
-    if (!activeProject) return null;
+  const moveIssueToSprint = (issueId: string, sprintId: string | null) => {
+    moveWorkItemToSprint(issueId, sprintId);
+  };
+
+  const createSprint = (
+    projectIdOrInput: string | CreateSprintInput
+  ): JiraSprint | null => {
+    const isStringArg = typeof projectIdOrInput === 'string';
+    const targetProjectId = isStringArg
+      ? projectIdOrInput
+      : projectIdOrInput.projectId || activeProject?.id;
+
+    const targetProject = targetProjectId
+      ? state.projects.find((p) => p.id === targetProjectId) || null
+      : activeProject;
+
+    if (!targetProject) return null;
+
+    const existingForProject = state.sprints.filter(
+      (s) => s.projectId === targetProject.id
+    );
+    const maxSprintNum = existingForProject.reduce((max, s) => {
+      const match = s.name.match(/(\d+)\s*$/);
+      const parsed = match ? Number.parseInt(match[1], 10) : 0;
+      return Number.isNaN(parsed) ? max : Math.max(max, parsed);
+    }, existingForProject.length);
+    const autoName = `${targetProject.key} Sprint ${maxSprintNum + 1}`;
+
+    const durationWeeks = isStringArg
+      ? 2
+      : projectIdOrInput.durationWeeks ||
+        parseDurationWeeks(projectIdOrInput.duration, undefined, undefined, 2);
+    const duration = isStringArg
+      ? '2 weeks'
+      : projectIdOrInput.duration ||
+        `${durationWeeks} ${durationWeeks === 1 ? 'week' : 'weeks'}`;
+
     const newSprint: JiraSprint = {
-      id: `sprint-${Date.now()}`,
-      projectId: activeProject.id,
-      name: input.name.trim() || `Sprint ${projectSprints.length + 1}`,
-      goal: input.goal.trim(),
-      durationWeeks: input.durationWeeks || 2,
+      id: `sprint-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      projectId: targetProject.id,
+      name: isStringArg
+        ? autoName
+        : projectIdOrInput.name.trim() || autoName,
+      goal: isStringArg ? '' : projectIdOrInput.goal.trim(),
+      durationWeeks,
+      duration,
       status: 'planned',
     };
 
@@ -762,41 +1472,173 @@ export const JiraStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return newSprint;
   };
 
-  const updateSprint = (sprintId: string, updates: Partial<JiraSprint>) => {
+  const updateSprint = (sprintId: string, updates: UpdateSprintInput) => {
     setState((prev) => ({
       ...prev,
-      sprints: prev.sprints.map((s) => (s.id === sprintId ? { ...s, ...updates } : s)),
+      sprints: prev.sprints.map((s) => {
+        if (s.id !== sprintId) return s;
+        const nextStartDate =
+          updates.startDate !== undefined ? updates.startDate : s.startDate;
+        const nextEndDate =
+          updates.endDate !== undefined ? updates.endDate : s.endDate;
+        const nextDuration =
+          updates.duration !== undefined ? updates.duration : s.duration;
+        const nextDurationWeeks =
+          updates.durationWeeks !== undefined
+            ? updates.durationWeeks
+            : updates.duration !== undefined ||
+                updates.startDate !== undefined ||
+                updates.endDate !== undefined
+              ? parseDurationWeeks(
+                  nextDuration,
+                  nextStartDate,
+                  nextEndDate,
+                  s.durationWeeks
+                )
+              : s.durationWeeks;
+        return {
+          ...s,
+          name:
+            updates.name !== undefined
+              ? updates.name.trim() || s.name
+              : s.name,
+          goal: updates.goal !== undefined ? updates.goal.trim() : s.goal,
+          startDate: nextStartDate,
+          endDate: nextEndDate,
+          duration: nextDuration,
+          durationWeeks: nextDurationWeeks,
+        };
+      }),
     }));
   };
 
-  const startSprint = (sprintId: string, updates?: Partial<CreateSprintInput>) => {
-    const now = new Date();
-    const durationWeeks = updates?.durationWeeks || 2;
-    const end = new Date(now.getTime() + durationWeeks * 7 * 24 * 60 * 60 * 1000);
-
-    setState((prev) => ({
-      ...prev,
-      sprints: prev.sprints.map((s) =>
-        s.id === sprintId
-          ? {
-              ...s,
-              name: updates?.name?.trim() || s.name,
-              goal: updates?.goal !== undefined ? updates.goal.trim() : s.goal,
-              durationWeeks,
-              status: 'active',
-              startDate: now.toISOString(),
-              endDate: end.toISOString(),
-            }
-          : s
-      ),
-    }));
-  };
-
-  const completeSprint = (sprintId: string, incompleteDestinationId: string | null) => {
+  const deleteSprint = (sprintId: string) => {
+    const now = new Date().toISOString();
     setState((prev) => {
+      const targetSprint = prev.sprints.find((s) => s.id === sprintId);
+      if (!targetSprint || targetSprint.status !== 'planned') return prev;
+
+      const nextSprints = prev.sprints.filter((s) => s.id !== sprintId);
+      const nextIssues = prev.issues.map((iss) =>
+        iss.sprintId === sprintId
+          ? {
+              ...iss,
+              sprintId: null,
+              updatedAt: now,
+            }
+          : iss
+      );
+
+      return {
+        ...prev,
+        sprints: nextSprints,
+        issues: recalculateTopBacklogFlag(nextIssues, targetSprint.projectId),
+      };
+    });
+  };
+
+  const startSprint = (
+    sprintId: string,
+    payload?: StartSprintPayload | Partial<CreateSprintInput>
+  ) => {
+    const now = new Date();
+    const hasExplicitDates = Boolean(
+      payload &&
+        'startDate' in payload &&
+        typeof payload.startDate === 'string' &&
+        'endDate' in payload &&
+        typeof payload.endDate === 'string'
+    );
+
+    setState((prev) => {
+      const targetSprint = prev.sprints.find((s) => s.id === sprintId);
+      if (!targetSprint) return prev;
+      const resolvedName = payload?.name?.trim() || targetSprint.name;
+
+      return {
+        ...prev,
+        sprints: prev.sprints.map((s) => {
+          if (s.id !== sprintId) return s;
+
+          const explicitStart =
+            hasExplicitDates && payload && 'startDate' in payload
+              ? payload.startDate
+              : undefined;
+          const explicitEnd =
+            hasExplicitDates && payload && 'endDate' in payload
+              ? payload.endDate
+              : undefined;
+          const explicitDuration =
+            payload && 'duration' in payload && typeof payload.duration === 'string'
+              ? payload.duration
+              : undefined;
+          const explicitWeeks =
+            payload &&
+            'durationWeeks' in payload &&
+            typeof payload.durationWeeks === 'number'
+              ? payload.durationWeeks
+              : undefined;
+
+          const durationWeeks =
+            explicitWeeks ||
+            parseDurationWeeks(
+              explicitDuration,
+              explicitStart,
+              explicitEnd,
+              s.durationWeeks || 2
+            );
+          const duration =
+            explicitDuration ||
+            `${durationWeeks} ${durationWeeks === 1 ? 'week' : 'weeks'}`;
+          const startDate = explicitStart || now.toISOString();
+          const endDate =
+            explicitEnd ||
+            new Date(
+              now.getTime() + durationWeeks * 7 * 24 * 60 * 60 * 1000
+            ).toISOString();
+
+          return {
+            ...s,
+            name: resolvedName,
+            goal: payload?.goal !== undefined ? payload.goal.trim() : s.goal,
+            duration,
+            durationWeeks,
+            status: 'active',
+            startDate,
+            endDate,
+          };
+        }),
+        recentActivity: appendActivity(prev.recentActivity, {
+          action: 'sprint_started',
+          summary: resolvedName,
+          detail: 'Sprint started',
+          projectId: targetSprint.projectId,
+          actorName: prev.currentUser.name,
+          timestamp: now.toISOString(),
+        }),
+      };
+    });
+  };
+
+  const completeSprint = (
+    sprintId: string,
+    moveIncompleteTo: 'backlog' | string | null
+  ) => {
+    const now = new Date().toISOString();
+    const resolvedDestination: string | null =
+      !moveIncompleteTo ||
+      moveIncompleteTo === 'backlog' ||
+      moveIncompleteTo === sprintId
+        ? null
+        : moveIncompleteTo;
+
+    setState((prev) => {
+      const targetSprint = prev.sprints.find((s) => s.id === sprintId);
+      if (!targetSprint) return prev;
+
       const nextSprints = prev.sprints.map((s) =>
         s.id === sprintId
-          ? { ...s, status: 'completed' as const, completedAt: new Date().toISOString() }
+          ? { ...s, status: 'completed' as const, completedAt: now }
           : s
       );
 
@@ -806,19 +1648,34 @@ export const JiraStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           return {
             ...iss,
             archivedInCompletedSprint: true,
+            updatedAt: now,
           };
         }
         return {
           ...iss,
-          sprintId: incompleteDestinationId,
-          returnedToBacklogFromSprint: incompleteDestinationId === null,
+          sprintId: resolvedDestination,
+          returnedToBacklogFromSprint: resolvedDestination === null,
+          archivedInCompletedSprint: false,
+          updatedAt: now,
         };
       });
+
+      const doneCount = prev.issues.filter(
+        (iss) => iss.sprintId === sprintId && iss.status === 'Done'
+      ).length;
 
       return {
         ...prev,
         sprints: nextSprints,
-        issues: nextIssues,
+        issues: recalculateTopBacklogFlag(nextIssues, targetSprint.projectId),
+        recentActivity: appendActivity(prev.recentActivity, {
+          action: 'sprint_completed',
+          summary: targetSprint.name,
+          detail: `Sprint completed (${doneCount} Done)`,
+          projectId: targetSprint.projectId,
+          actorName: prev.currentUser.name,
+          timestamp: now,
+        }),
       };
     });
   };
@@ -905,26 +1762,43 @@ export const JiraStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const addIssueComment = (issueId: string, text: string) => {
     const cleanText = text.trim();
     if (!cleanText) return;
-    setState((prev) => ({
-      ...prev,
-      issues: prev.issues.map((iss) =>
-        iss.id === issueId
-          ? {
-              ...iss,
-              comments: [
-                ...iss.comments,
-                {
-                  id: `comment-${Date.now()}`,
-                  authorId: prev.currentUser.id,
-                  authorName: prev.currentUser.name,
-                  text: cleanText,
-                  createdAt: new Date().toISOString(),
-                },
-              ],
-            }
-          : iss
-      ),
-    }));
+    const now = new Date().toISOString();
+    setState((prev) => {
+      const target = prev.issues.find((i) => i.id === issueId);
+      if (!target) return prev;
+      return {
+        ...prev,
+        issues: prev.issues.map((iss) =>
+          iss.id === issueId
+            ? {
+                ...iss,
+                updatedAt: now,
+                comments: [
+                  ...iss.comments,
+                  {
+                    id: `comment-${Date.now()}`,
+                    authorId: prev.currentUser.id,
+                    authorName: prev.currentUser.name,
+                    text: cleanText,
+                    createdAt: now,
+                  },
+                ],
+              }
+            : iss
+        ),
+        recentItemIds: recordRecentId(prev.recentItemIds, target.id),
+        recentActivity: appendActivity(prev.recentActivity, {
+          action: 'commented',
+          issueId: target.id,
+          issueKey: target.key,
+          summary: target.summary,
+          detail: cleanText.length > 60 ? `${cleanText.slice(0, 57)}...` : cleanText,
+          projectId: target.projectId,
+          actorName: prev.currentUser.name,
+          timestamp: now,
+        }),
+      };
+    });
   };
 
   const toggleIssueWatcher = (issueId: string, userId?: string) => {
@@ -1122,15 +1996,18 @@ export const JiraStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     if (!cleanBranch) return;
 
     setState((prev) => {
-      // Find target issue either by explicit issueId or by key embedded in branch name (e.g. feature/SHOP-2-login)
-      let targetIssue = prev.issues.find((i) => i.id === issueId);
+      // Resolve target issue: prioritize an explicit Jira issue key embedded in branch/commit (e.g. feature/SHOP-2-login),
+      // then fall back to explicit issueId, then first Story/issue.
+      const embeddedKeyMatch =
+        cleanBranch.match(/([A-Z]+-\d+)/i) ||
+        (commitMessage ? commitMessage.match(/([A-Z]+-\d+)/i) : null);
+      let targetIssue = embeddedKeyMatch
+        ? prev.issues.find(
+            (i) => i.key.toUpperCase() === embeddedKeyMatch[1].toUpperCase()
+          )
+        : undefined;
       if (!targetIssue) {
-        const keyMatch = cleanBranch.match(/([A-Z]+-\d+)/i);
-        if (keyMatch) {
-          targetIssue = prev.issues.find(
-            (i) => i.key.toUpperCase() === keyMatch[1].toUpperCase()
-          );
-        }
+        targetIssue = prev.issues.find((i) => i.id === issueId);
       }
       if (!targetIssue) {
         targetIssue = prev.issues.find((i) => i.type === 'Story') || prev.issues[0];
@@ -1387,7 +2264,9 @@ export const JiraStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
       if (moduleId === 'module-4' || isPostModule4) {
         let sprint1 = sprints.find(
-          (s) => s.projectId === projId && s.name.toLowerCase() === 'sprint 1'
+          (s) =>
+            s.projectId === projId &&
+            /^(?:[a-z0-9_-]+\s+)?sprint\s*1$/i.test(s.name.trim())
         );
         if (!sprint1) {
           sprint1 = {
@@ -1474,7 +2353,7 @@ export const JiraStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       ...getInitialState(),
       activeModuleId: activeMod,
     };
-    if (activeMod === 'module-0' || activeMod === 'module-1') {
+    if (activeMod === 'module-0' || activeMod === 'module-0b' || activeMod === 'module-1') {
       setCourseState(cleanBase);
     } else {
       setCourseState(buildPrerequisiteState(cleanBase, activeMod));
@@ -1501,6 +2380,11 @@ export const JiraStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     <JiraStateContext.Provider
       value={{
         state,
+        workItems: state.issues,
+        recentActivity: state.recentActivity || [],
+        recentItemIds: state.recentItemIds || [],
+        recentProjectIds: state.recentProjectIds || [],
+        starredProjectIds: state.starredProjectIds || [],
         curriculum: curriculumData,
         activeProject,
         projectIssues,
@@ -1511,11 +2395,20 @@ export const JiraStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         isProjectModalOpen,
         setProjectModalOpen,
         isCreateIssueModalOpen,
+        isCreateModalOpen: isCreateIssueModalOpen,
         createIssueDefaults,
         openCreateIssueModal,
+        openCreateModal: openCreateIssueModal,
         closeCreateIssueModal,
+        closeCreateModal: closeCreateIssueModal,
         selectedIssueId,
+        selectedWorkItemId: selectedIssueId,
         setSelectedIssueId,
+        openWorkItem,
+        closeWorkItem,
+        toast,
+        showToast,
+        dismissToast,
         activeLessonId,
         completedLessonIds,
         setActiveLessonId,
@@ -1524,16 +2417,33 @@ export const JiraStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         setActiveView,
         setSwimlaneMode,
         createProject,
+        updateProject,
+        deleteProject,
         selectProject,
+        toggleStarProject,
+        enabledOptionalTabs,
+        toggleOptionalProjectTab,
+        enableOptionalProjectTab,
+        simulatorSettings,
+        updateSimulatorSettings,
+        resetDemoDataOnly,
+        recordRecentItem,
         createIssue,
+        createWorkItem: createIssue,
         updateIssue,
+        updateWorkItem: updateIssue,
         deleteIssue,
+        deleteWorkItem: deleteIssue,
+        addSubtask,
+        toggleSubtask,
         reorderIssueInList,
         reorderIssueToTop,
         moveIssueBefore,
         moveIssueToSprint,
+        moveWorkItemToSprint,
         createSprint,
         updateSprint,
+        deleteSprint,
         startSprint,
         completeSprint,
         setActiveJqlQuery,
@@ -1542,6 +2452,7 @@ export const JiraStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         addIssueLink,
         removeIssueLink,
         addIssueComment,
+        addComment: addIssueComment,
         toggleIssueWatcher,
         createRelease,
         updateReleaseStatus,

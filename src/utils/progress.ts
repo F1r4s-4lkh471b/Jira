@@ -42,7 +42,7 @@ export function calculateUnitProgress(
   const lessons = unit.lessons || [];
   const completedLessons = lessons.filter((l) => completedLessonIds.includes(l.id)).length;
   const totalLessons = lessons.length;
-  const hasGradedExercise = unit.id !== 'module-0';
+  const hasGradedExercise = unit.id !== 'module-0' && unit.id !== 'module-0b';
   const exercisePassed = Boolean(validationSummary?.allPassed);
 
   const totalItems = hasGradedExercise ? totalLessons + 1 : totalLessons;

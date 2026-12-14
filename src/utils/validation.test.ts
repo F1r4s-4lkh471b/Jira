@@ -910,5 +910,268 @@ test('ExerciseValidator supports 100% English issue summaries, project names, fi
   assert.equal(mod5.allPassed, true);
 });
 
+test('Zero false positives on initial starter seed data across all 11 graded exercises', () => {
+  const now = new Date().toISOString();
+  const seedState: JiraState = {
+    ...createBaseState(),
+    projects: [
+      {
+        id: 'proj-kan-starter',
+        name: 'Jira Project',
+        key: 'KAN',
+        template: 'kanban',
+        managementType: 'team-managed',
+        lead: 'user-1',
+        createdAt: now,
+      },
+    ],
+    activeProjectId: 'proj-kan-starter',
+    issues: [
+      {
+        id: 'kan-issue-1',
+        key: 'KAN-1',
+        projectId: 'proj-kan-starter',
+        type: 'Task',
+        summary: 'Task 1',
+        description: 'Initial starter task on the Jira Project board.',
+        status: 'To Do',
+        priority: 'Medium',
+        assignee: null,
+        reporter: 'user-1',
+        labels: [],
+        components: [],
+        storyPoints: null,
+        epicId: null,
+        parentId: null,
+        sprintId: null,
+        fixVersion: null,
+        dueDate: '2026-12-07',
+        order: 10,
+        watchers: [],
+        comments: [],
+        gitBranches: [],
+        customFieldValues: {},
+        createdAt: now,
+        updatedAt: now,
+      },
+    ],
+  };
+
+  const gradedModules = [
+    'module-1',
+    'module-2',
+    'module-3',
+    'module-4',
+    'module-5',
+    'module-6',
+    'module-7',
+    'module-8',
+    'module-9',
+    'module-10',
+    'capstone-final',
+  ];
+
+  for (const modId of gradedModules) {
+    const res = validateModule(seedState, modId);
+    assert.equal(res.allPassed, false, `${modId} should not auto-pass on starter seed`);
+    assert.equal(res.passedCount, 0, `${modId} should have 0 passed rules on starter seed`);
+    assert.ok(res.totalCount > 0, `${modId} should expose validation rules`);
+  }
+
+  // Ungraded intro modules return clean 1-rule guided summaries
+  assert.equal(validateModule(seedState, 'module-0').totalCount, 1);
+  assert.equal(validateModule(seedState, 'module-0b').totalCount, 1);
+  assert.equal(validateModule(seedState, 'module-0b').allPassed, true);
+});
+
+test('Slices 1-5 interactive flows pass validation (auto-named sprints, Slice 4.2 JQL, quick @mention, automation triggers, Git branches)', () => {
+  const now = new Date().toISOString();
+  const state = createBaseState();
+  state.projects.push({
+    id: 'proj-shop',
+    name: 'تطبيق المتجر',
+    key: 'SHOP',
+    template: 'scrum',
+    managementType: 'team-managed',
+    lead: 'user-1',
+    createdAt: now,
+  });
+  state.activeProjectId = 'proj-shop';
+
+  state.issues.push(
+    {
+      id: 'epic-1',
+      key: 'SHOP-1',
+      projectId: 'proj-shop',
+      type: 'Epic',
+      summary: 'نظام تسجيل الدخول',
+      description: '',
+      status: 'To Do',
+      priority: 'Medium',
+      assignee: null,
+      reporter: 'user-1',
+      labels: [],
+      components: [],
+      storyPoints: null,
+      epicId: null,
+      parentId: null,
+      sprintId: null,
+      fixVersion: null,
+      order: 10,
+      watchers: [],
+      comments: [],
+      gitBranches: [],
+      customFieldValues: {},
+      createdAt: now,
+    },
+    {
+      id: 'story-1',
+      key: 'SHOP-3',
+      projectId: 'proj-shop',
+      type: 'Story',
+      summary: 'إنشاء صفحة تسجيل دخول بالبريد الإلكتروني',
+      description: '',
+      status: 'In Review',
+      priority: 'Medium',
+      assignee: null,
+      reporter: 'user-1',
+      labels: [],
+      components: ['Frontend'],
+      storyPoints: 5,
+      epicId: 'epic-1',
+      parentId: null,
+      sprintId: 'sprint-auto-1',
+      fixVersion: null,
+      order: 20,
+      watchers: [],
+      comments: [],
+      gitBranches: ['feature/SHOP-3-login'],
+      customFieldValues: {},
+      createdAt: now,
+    },
+    {
+      id: 'bug-1',
+      key: 'SHOP-4',
+      projectId: 'proj-shop',
+      type: 'Bug',
+      summary: 'زر الدخول لا يستجيب على الهاتف',
+      description: '',
+      status: 'Done',
+      priority: 'High',
+      assignee: 'user-1',
+      reporter: 'user-1',
+      labels: ['mobile'],
+      components: [],
+      storyPoints: 2,
+      epicId: null,
+      parentId: null,
+      sprintId: 'sprint-auto-1',
+      fixVersion: null,
+      order: 5,
+      wasTopOfBacklog: true,
+      watchers: [],
+      comments: [],
+      gitBranches: [],
+      customFieldValues: {},
+      createdAt: now,
+    }
+  );
+
+  // Slice 2 auto-named sprint "SHOP Sprint 1" passes Module 3
+  state.sprints.push({
+    id: 'sprint-auto-1',
+    projectId: 'proj-shop',
+    name: 'SHOP Sprint 1',
+    goal: 'Release login MVP',
+    durationWeeks: 2,
+    status: 'active',
+  });
+  const mod3 = validateModule(state, 'module-3');
+  assert.equal(mod3.allPassed, true);
+
+  // Completing "SHOP Sprint 1" with incomplete Story returned to Backlog passes Module 4
+  state.sprints[0].status = 'completed';
+  state.issues[1].sprintId = null;
+  state.issues[1].returnedToBacklogFromSprint = true;
+  state.issues[2].archivedInCompletedSprint = true;
+  const mod4 = validateModule(state, 'module-4');
+  assert.equal(mod4.allPassed, true);
+
+  // Slice 4.2 JQL with ORDER BY updated DESC passes Module 5
+  state.activeJqlQuery = 'project = SHOP AND type = Bug AND status = Done ORDER BY updated DESC';
+  state.filters.push({
+    id: 'flt-5',
+    name: 'الأخطاء المحلولة',
+    jql: state.activeJqlQuery,
+    projectId: 'proj-shop',
+  });
+  const mod5 = validateModule(state, 'module-5');
+  assert.equal(mod5.allPassed, true);
+
+  // Module 6 passes with either @qa_lead or quick-mention @Sarah Al-Qahtani
+  state.issues.push({
+    id: 'task-sec',
+    key: 'SHOP-5',
+    projectId: 'proj-shop',
+    type: 'Task',
+    summary: 'اختبار أمان صفحة الدخول',
+    description: '',
+    status: 'To Do',
+    priority: 'High',
+    assignee: null,
+    reporter: 'user-1',
+    labels: [],
+    components: [],
+    storyPoints: null,
+    epicId: null,
+    parentId: null,
+    sprintId: null,
+    fixVersion: null,
+    order: 50,
+    watchers: ['user-1'],
+    comments: [
+      {
+        id: 'c-1',
+        authorId: 'user-1',
+        authorName: 'Firas Omar (You)',
+        text: 'Please review @Sarah Al-Qahtani (qa_lead)',
+        createdAt: now,
+      },
+    ],
+    gitBranches: [],
+    customFieldValues: {},
+    createdAt: now,
+  });
+  state.links.push({
+    id: 'lnk-sec',
+    sourceIssueId: 'task-sec',
+    targetIssueId: 'story-1',
+    type: 'is blocked by',
+  });
+  assert.equal(validateModule(state, 'module-6').allPassed, true);
+
+  // Module 9 passes with legacy "Issue Created" AND canonical "issue_created"
+  state.automationRules.push({
+    id: 'auto-legacy',
+    name: 'Legacy UI Rule',
+    trigger: 'Issue Created',
+    conditionType: 'Bug',
+    conditionPriority: 'High',
+    actionAssign: 'qa_lead',
+    actionComment: 'Escalated automatically',
+    enabled: true,
+    executedCount: 0,
+  });
+  assert.equal(validateModule(state, 'module-9').allPassed, true);
+
+  // Module 10 passes with custom field Environment and dynamic key feature/SHOP-3-login
+  state.customFields.push({
+    id: 'cf-env',
+    name: 'Environment',
+    options: ['Staging', 'Production'],
+  });
+  assert.equal(validateModule(state, 'module-10').allPassed, true);
+});
+
 
 

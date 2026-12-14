@@ -97,7 +97,7 @@ export const CapstoneRealWorldGuide: React.FC = () => {
       className="space-y-6"
     >
       {/* Top Progress & Overview Banner */}
-      <div className="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
+      <div className="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-700 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0C66E4] dark:text-[#60A5FA]">
@@ -129,7 +129,7 @@ export const CapstoneRealWorldGuide: React.FC = () => {
                 type="button"
                 data-testid="reset-realworld-checklist-btn"
                 onClick={handleResetChecklist}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-600 dark:hover:border-slate-500 transition-colors cursor-pointer"
                 title="إعادة تصفير قائمة خطوات التحدي الواقعي"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
@@ -140,7 +140,7 @@ export const CapstoneRealWorldGuide: React.FC = () => {
         </div>
 
         {/* Live Progress Bar for the 7 Real-World Steps */}
-        <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/90 dark:border-slate-800 space-y-2.5">
+        <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/90 dark:border-slate-700 space-y-2.5">
           <div className="flex items-center justify-between text-xs font-bold">
             <span className="text-slate-700 dark:text-slate-200">
               تقدمك في التحدي الواقعي على موقع Jira الرسمي
@@ -195,7 +195,7 @@ export const CapstoneRealWorldGuide: React.FC = () => {
               className={`rounded-2xl border transition-all p-5 sm:p-6 space-y-4 shadow-2xs ${
                 isChecked
                   ? 'bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-500/50 dark:border-emerald-600/50'
-                  : 'bg-white dark:bg-slate-900/90 border-slate-200 dark:border-slate-800'
+                  : 'bg-white dark:bg-slate-900/90 border-slate-200 dark:border-slate-700'
               }`}
             >
               {/* Card Header: Interactive Checkbox + Step Number + Step Title */}
@@ -210,7 +210,7 @@ export const CapstoneRealWorldGuide: React.FC = () => {
                     className={`mt-0.5 w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-colors cursor-pointer ${
                       isChecked
                         ? 'bg-emerald-500 text-white'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-400 hover:text-[#0C66E4] dark:hover:text-[#60A5FA] border border-slate-300 dark:border-slate-700'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-400 hover:text-[#0C66E4] dark:hover:text-[#60A5FA] border border-slate-300 dark:border-slate-600 dark:hover:border-slate-500'
                     }`}
                   >
                     {isChecked ? (
@@ -254,7 +254,7 @@ export const CapstoneRealWorldGuide: React.FC = () => {
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors shrink-0 cursor-pointer ${
                     isChecked
                       ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/25'
-                      : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                      : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border-slate-200 dark:border-slate-600 dark:hover:border-slate-500 text-slate-700 dark:text-slate-200'
                   }`}
                 >
                   {isChecked ? 'تم التطبيق ✓' : 'تحديد كمكتمل'}
@@ -262,7 +262,7 @@ export const CapstoneRealWorldGuide: React.FC = () => {
               </div>
 
               {/* Exact Official Jira Cloud UI Navigation Path Badges */}
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800/90 flex flex-wrap items-center gap-2">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-700 flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 dark:text-slate-400">
                   <ExternalLink className="w-3.5 h-3.5 text-[#0C66E4] dark:text-[#60A5FA]" />
                   <span>المسار في واجهة Jira الرسمية:</span>
@@ -273,7 +273,7 @@ export const CapstoneRealWorldGuide: React.FC = () => {
                 >
                   {step.uiPath.map((segment, idx) => (
                     <React.Fragment key={idx}>
-                      <span className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[#0C66E4] dark:text-[#93C5FD] font-semibold">
+                      <span className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-600 text-[#0C66E4] dark:text-[#93C5FD] font-semibold">
                         {segment}
                       </span>
                       {idx < step.uiPath.length - 1 && (
@@ -301,7 +301,7 @@ export const CapstoneRealWorldGuide: React.FC = () => {
                   return (
                     <div
                       key={item.id}
-                      className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3"
+                      className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950/80 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3"
                     >
                       <div className="space-y-1 min-w-0 flex-1">
                         <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
@@ -329,7 +329,7 @@ export const CapstoneRealWorldGuide: React.FC = () => {
                         className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors shrink-0 cursor-pointer ${
                           isCopied
                             ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-700 dark:text-emerald-300'
-                            : 'bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                            : 'bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 border-slate-200 dark:border-slate-600 dark:hover:border-slate-500 text-slate-700 dark:text-slate-200'
                         }`}
                       >
                         {isCopied ? (
@@ -369,7 +369,7 @@ export const CapstoneRealWorldGuide: React.FC = () => {
               </div>
 
               {/* "واجهت مشكلة؟" (Collapsible Troubleshooting Accordion) */}
-              <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+              <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden">
                 <button
                   type="button"
                   data-testid={`realworld-trouble-toggle-${step.stepNumber}`}
@@ -393,7 +393,7 @@ export const CapstoneRealWorldGuide: React.FC = () => {
                 {isTroubleOpen && (
                   <div
                     data-testid={`realworld-trouble-content-${step.stepNumber}`}
-                    className="p-4 bg-white dark:bg-slate-900/70 border-t border-slate-200 dark:border-slate-800 space-y-3"
+                    className="p-4 bg-white dark:bg-slate-900/70 border-t border-slate-200 dark:border-slate-700 space-y-3"
                   >
                     {step.troubleshooting.map((tItem, tIdx) => (
                       <div

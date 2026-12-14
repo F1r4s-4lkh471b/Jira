@@ -31,6 +31,12 @@
     font-family: 'Inter', 'IBM Plex Sans Arabic', sans-serif;
   }
 
+  /* Isolate inline LTR English terms inside RTL Arabic prose so periods & parentheses never flip */
+  [dir="rtl"] span[dir="ltr"],
+  [dir="rtl"] code[dir="ltr"] {
+    unicode-bidi: isolate;
+  }
+
   code, pre, .font-mono {
     font-family: 'JetBrains Mono', monospace;
     font-variant-numeric: tabular-nums;
@@ -39,6 +45,18 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Authentic Atlassian Jira Cloud Dark Mode form control & native popup styling */
+.dark [data-testid="jira-simulator-viewport"],
+.dark [data-jira-modal="true"] {
+  color-scheme: dark;
+}
+
+.dark [data-testid="jira-simulator-viewport"] option,
+.dark [data-jira-modal="true"] option {
+  background-color: #22272B;
+  color: #DEE4EA;
 }
 
 /* Subtle custom scrollbars for split workspace panels */
@@ -59,3 +77,42 @@
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(148, 163, 184, 0.55);
 }
+
+/* Subtle editorial motion for lesson switching & interactive popovers */
+@keyframes lessonFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tooltipPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-lesson-reveal {
+  animation: lessonFadeSlide 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-tooltip-pop {
+  animation: tooltipPopIn 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-lesson-reveal,
+  .animate-tooltip-pop {
+    animation: none !important;
+  }
+}
+

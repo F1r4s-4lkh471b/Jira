@@ -1,7 +1,19 @@
 import { JiraIssue, JiraProject } from '../types/jira';
 
 export interface JqlCondition {
-  field: 'project' | 'type' | 'status' | 'priority' | 'fixversion' | 'assignee' | 'label' | 'component';
+  field:
+    | 'project'
+    | 'type'
+    | 'status'
+    | 'priority'
+    | 'fixversion'
+    | 'assignee'
+    | 'label'
+    | 'component'
+    | 'key'
+    | 'summary'
+    | 'sprint'
+    | 'text';
   operator: '=' | '!=' | 'IN' | '~';
   values: string[];
 }
@@ -21,11 +33,17 @@ const FIELD_ALIASES: Record<string, JqlCondition['field']> = {
   status: 'status',
   priority: 'priority',
   fixversion: 'fixversion',
+  fixversions: 'fixversion',
   assignee: 'assignee',
   labels: 'label',
   label: 'label',
   component: 'component',
   components: 'component',
+  key: 'key',
+  issuekey: 'key',
+  summary: 'summary',
+  sprint: 'sprint',
+  text: 'text',
 };
 
 function stripQuotes(val: string): string {
@@ -182,6 +200,18 @@ export function evaluateJql(
         case 'component':
           actualValue = issue.components.map((c) => c.toLowerCase()).join(',');
           break;
+        case 'key':
+          actualValue = issue.key.toLowerCase();
+          break;
+        case 'summary':
+          actualValue = issue.summary.toLowerCase();
+          break;
+        case 'sprint':
+          actualValue = (issue.sprintId || '').toLowerCase();
+          break;
+        case 'text':
+          actualValue = `${issue.key} ${issue.summary} ${issue.description}`.toLowerCase();
+          break;
       }
 
       if (cond.operator === '=') {
@@ -218,6 +248,18 @@ export function evaluateJql(
       }
       if (parsed.orderByField === 'created') {
         return a.createdAt.localeCompare(b.createdAt) * dir;
+      }
+      if (parsed.orderByField === 'updated') {
+        return (a.updatedAt || a.createdAt).localeCompare(b.updatedAt || b.createdAt) * dir;
+      }
+      if (parsed.orderByField === 'key') {
+        return a.key.localeCompare(b.key) * dir;
+      }
+      if (parsed.orderByField === 'summary') {
+        return a.summary.localeCompare(b.summary) * dir;
+      }
+      if (parsed.orderByField === 'status') {
+        return a.status.localeCompare(b.status) * dir;
       }
       return (a.order - b.order) * dir;
     });

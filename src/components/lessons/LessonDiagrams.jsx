@@ -8,9 +8,9 @@ import React from 'react';
 export const Module0SignupFlowDiagram = () => (
   <figure
     data-testid="diagram-module-0-signup"
-    className="bg-slate-900/95 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-md space-y-4"
+    className="bg-slate-900/95 border border-slate-700 rounded-2xl p-5 sm:p-6 shadow-md space-y-4"
   >
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 pb-3">
       <div className="flex items-center gap-2">
         <span className="px-2.5 py-0.5 rounded bg-[#0C66E4]/25 border border-[#0C66E4]/50 text-[#60A5FA] font-mono text-xs font-bold">
           مخطط توضيحي 1
@@ -156,9 +156,9 @@ export const Module0SignupFlowDiagram = () => (
 export const Module0InterfaceAnatomyDiagram = () => (
   <figure
     data-testid="diagram-module-0-anatomy"
-    className="bg-slate-900/95 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-md space-y-4"
+    className="bg-slate-900/95 border border-slate-700 rounded-2xl p-5 sm:p-6 shadow-md space-y-4"
   >
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 pb-3">
       <div className="flex items-center gap-2">
         <span className="px-2.5 py-0.5 rounded bg-[#0C66E4]/25 border border-[#0C66E4]/50 text-[#60A5FA] font-mono text-xs font-bold">
           مخطط توضيحي 2
@@ -305,7 +305,7 @@ export const Module0InterfaceAnatomyDiagram = () => (
         { num: '4', title: 'مساحة العمل التفاعلية', desc: 'ترتيب المهام وسحب البطاقات بين الأعمدة.' },
         { num: '5', title: 'تفاصيل البطاقة (عمودان)', desc: 'تحرير الوصف والمهام الفرعية والأولوية.' },
       ].map((item) => (
-        <div key={item.num} className="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
+        <div key={item.num} className="bg-slate-950/70 border border-slate-700 rounded-xl p-2.5">
           <div className="flex items-center gap-1.5 font-bold text-white mb-1">
             <span className="w-4 h-4 rounded-full bg-[#0C66E4] text-white text-[10px] flex items-center justify-center">
               {item.num}
@@ -326,9 +326,9 @@ export const Module0InterfaceAnatomyDiagram = () => (
 export const Module1ScrumVsKanbanDiagram = () => (
   <figure
     data-testid="diagram-module-1"
-    className="bg-slate-900/95 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-md space-y-4"
+    className="bg-slate-900/95 border border-slate-700 rounded-2xl p-5 sm:p-6 shadow-md space-y-4"
   >
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 pb-3">
       <h3 className="text-sm font-bold text-white">
         مقارنة بصرية: آلية عمل لوحة Scrum مقابل لوحة Kanban
       </h3>
@@ -410,9 +410,9 @@ export const Module1ScrumVsKanbanDiagram = () => (
 export const Module2HierarchyTreeDiagram = () => (
   <figure
     data-testid="diagram-module-2"
-    className="bg-slate-900/95 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-md space-y-4"
+    className="bg-slate-900/95 border border-slate-700 rounded-2xl p-5 sm:p-6 shadow-md space-y-4"
   >
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 pb-3">
       <h3 className="text-sm font-bold text-white">
         شجرة التسلسل الهرمي الرسمي لعناصر العمل في Jira (Issue Hierarchy)
       </h3>
@@ -512,9 +512,9 @@ export const Module2HierarchyTreeDiagram = () => (
 export const Module3And4AgileLifecycleDiagram = () => (
   <figure
     data-testid="diagram-module-3-4"
-    className="bg-slate-900/95 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-md space-y-4"
+    className="bg-slate-900/95 border border-slate-700 rounded-2xl p-5 sm:p-6 shadow-md space-y-4"
   >
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 pb-3">
       <h3 className="text-sm font-bold text-white">
         دورة حياة السبرنت الكاملة في Jira: من الـ Backlog حتى إغلاق السبرنت
       </h3>
@@ -577,9 +577,9 @@ export const Module3And4AgileLifecycleDiagram = () => (
 export const Module5JqlAnatomyDiagram = () => (
   <figure
     data-testid="diagram-module-5"
-    className="bg-slate-900/95 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-md space-y-4"
+    className="bg-slate-900/95 border border-slate-700 rounded-2xl p-5 sm:p-6 shadow-md space-y-4"
   >
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 pb-3">
       <h3 className="text-sm font-bold text-white">
         تشريح جملة استعلام JQL القياسية (Field + Operator + Value + Keyword)
       </h3>
@@ -672,9 +672,9 @@ export const Module5JqlAnatomyDiagram = () => (
 export const Module6DependencyLinksDiagram = () => (
   <figure
     data-testid="diagram-module-6"
-    className="bg-slate-900/95 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-md space-y-4"
+    className="bg-slate-900/95 border border-slate-700 rounded-2xl p-5 sm:p-6 shadow-md space-y-4"
   >
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 pb-3">
       <h3 className="text-sm font-bold text-white">
         مخطط إدارة الاعتماديات (Issue Links: blocks مقابل is blocked by)
       </h3>
@@ -722,9 +722,9 @@ export const Module6DependencyLinksDiagram = () => (
 export const Module7TimelineReleaseDiagram = () => (
   <figure
     data-testid="diagram-module-7"
-    className="bg-slate-900/95 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-md space-y-4"
+    className="bg-slate-900/95 border border-slate-700 rounded-2xl p-5 sm:p-6 shadow-md space-y-4"
   >
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 pb-3">
       <h3 className="text-sm font-bold text-white">
         العلاقة بين التخطيط الزمني للـ Epics (Timeline) وحزم الإصدارات (Releases / Fix Version)
       </h3>
@@ -779,9 +779,9 @@ export const Module7TimelineReleaseDiagram = () => (
 export const Module8ReportsDashboardDiagram = () => (
   <figure
     data-testid="diagram-module-8"
-    className="bg-slate-900/95 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-md space-y-4"
+    className="bg-slate-900/95 border border-slate-700 rounded-2xl p-5 sm:p-6 shadow-md space-y-4"
   >
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 pb-3">
       <h3 className="text-sm font-bold text-white">
         قراءة مخطط Burndown ومخطط Velocity وأدوات لوحة المعلومات (Dashboard Gadgets)
       </h3>
@@ -834,9 +834,9 @@ export const Module8ReportsDashboardDiagram = () => (
 export const Module9AutomationDiagram = () => (
   <figure
     data-testid="diagram-module-9"
-    className="bg-slate-900/95 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-md space-y-4"
+    className="bg-slate-900/95 border border-slate-700 rounded-2xl p-5 sm:p-6 shadow-md space-y-4"
   >
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 pb-3">
       <h3 className="text-sm font-bold text-white">
         الهندسة الثلاثية لقواعد الأتمتة في Jira (Trigger → Condition → Action)
       </h3>
@@ -886,9 +886,9 @@ export const Module9AutomationDiagram = () => (
 export const Module10GitSmartCommitDiagram = () => (
   <figure
     data-testid="diagram-module-10"
-    className="bg-slate-900/95 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-md space-y-4"
+    className="bg-slate-900/95 border border-slate-700 rounded-2xl p-5 sm:p-6 shadow-md space-y-4"
   >
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700 pb-3">
       <h3 className="text-sm font-bold text-white">
         مخطط التكامل بين Git / GitHub ومحاكي Jira عبر الـ Smart Commits
       </h3>

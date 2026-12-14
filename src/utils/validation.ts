@@ -1,16 +1,27 @@
 import { JiraIssue, JiraProject, JiraSprint, JiraState, ModuleValidationSummary, ValidationRuleResult } from '../types/jira';
 import { jqlHasExactConditions } from './jql';
 
+function matchesSprintNumber(name: string, sprintNumber: number): boolean {
+  const trimmed = name.trim();
+  const pattern = new RegExp(`^(?:[a-z0-9_-]+\\s+)?sprint\\s*${sprintNumber}$`, 'i');
+  return pattern.test(trimmed);
+}
+
+function normalizeAutomationTrigger(trigger: string): string {
+  return trigger.trim().toLowerCase().replace(/\s+/g, '_');
+}
+
 function getTargetShopProject(projects: JiraProject[], activeProjectId: string | null): JiraProject | undefined {
+  const courseProjects = projects.filter((p) => p.id !== 'proj-kan-starter' && p.key.toUpperCase() !== 'KAN');
   return (
-    projects.find(
+    courseProjects.find(
       (p) =>
         p.key.toUpperCase() === 'SHOP' ||
         p.name.trim() === 'تطبيق المتجر' ||
         /shop|store|ecommerce|e-commerce|متجر/i.test(p.name.trim())
     ) ||
-    projects.find((p) => p.id === activeProjectId) ||
-    projects[0]
+    courseProjects.find((p) => p.id === activeProjectId) ||
+    courseProjects[0]
   );
 }
 
@@ -71,15 +82,21 @@ export function validateModule(state: JiraState, moduleId: string): ModuleValida
   const project = getTargetShopProject(state.projects, state.activeProjectId);
   const projectIssues = project
     ? state.issues.filter((i) => i.projectId === project.id)
-    : state.issues;
+    : state.issues.filter((i) => i.projectId !== 'proj-kan-starter');
   const projectSprints = project
     ? state.sprints.filter((s) => s.projectId === project.id)
-    : state.sprints;
+    : state.sprints.filter((s) => s.projectId !== 'proj-kan-starter');
 
   if (moduleId === 'module-0') {
     rules.push({
       key: 'intro_read',
       label: 'درس تمهيدي للقراءة والتعرف على موقع وواجهة Jira Cloud الرسمية',
+      passed: true,
+    });
+  } else if (moduleId === 'module-0b') {
+    rules.push({
+      key: 'tracking_intro_read',
+      label: 'تطبيق حر لاستكشاف اللوحة وحالات سير العمل والبحث الأساسي',
       passed: true,
     });
   } else if (moduleId === 'module-1') {
@@ -192,8 +209,8 @@ export function validateModule(state: JiraState, moduleId: string): ModuleValida
     const storyPointsValid = Boolean(story && story.storyPoints === 5);
     const bugPointsValid = Boolean(bug && bug.storyPoints === 2);
 
-    const sprint1: JiraSprint | undefined = projectSprints.find(
-      (s) => s.name.trim().toLowerCase() === 'sprint 1'
+    const sprint1: JiraSprint | undefined = projectSprints.find((s) =>
+      matchesSprintNumber(s.name, 1)
     );
 
     const sprintHasGoal = Boolean(sprint1 && sprint1.goal.trim().length > 0);
@@ -202,6 +219,14 @@ export function validateModule(state: JiraState, moduleId: string): ModuleValida
           (i) => i.sprintId === sprint1.id && i.type !== 'Epic' && i.type !== 'Sub-task'
         )
       : [];
+
+    const bothKeyItemsInSprint = Boolean(
+      sprint1 &&
+        bug &&
+        story &&
+        bug.sprintId === sprint1.id &&
+        story.sprintId === sprint1.id
+    );
 
     // If sprint 1 was already completed in Module 4, preserve Module 3 validation credit
     const sprintCompletedWithBoth = Boolean(
@@ -213,7 +238,8 @@ export function validateModule(state: JiraState, moduleId: string): ModuleValida
         (story.returnedToBacklogFromSprint || story.sprintId === null)
     );
 
-    const sprintIssuesCountValid = sprintIssues.length === 2 || sprintCompletedWithBoth;
+    const sprintIssuesCountValid =
+      bothKeyItemsInSprint || sprintIssues.length === 2 || sprintCompletedWithBoth;
     const sprintActiveValid = Boolean(
       sprint1 && (sprint1.status === 'active' || sprint1.status === 'completed')
     );
@@ -257,9 +283,7 @@ export function validateModule(state: JiraState, moduleId: string): ModuleValida
     );
   } else if (moduleId === 'module-4') {
     const { story, bug } = getModule2Entities(projectIssues);
-    const sprint1 = projectSprints.find(
-      (s) => s.name.trim().toLowerCase() === 'sprint 1'
-    );
+    const sprint1 = projectSprints.find((s) => matchesSprintNumber(s.name, 1));
 
     const bugAssigneeSet = Boolean(bug && bug.assignee && bug.assignee.trim().length > 0);
     const bugStatusDone = Boolean(bug && bug.status === 'Done');
@@ -347,9 +371,11 @@ export function validateModule(state: JiraState, moduleId: string): ModuleValida
               (!story || l.sourceIssueId === story.id))
         )
     );
+    const hasQaLeadMention = (text: string) =>
+      /@(?:qa_lead|sarah(?:\s+al-qahtani)?)/i.test(text);
     const hasMention = Boolean(
-      (securityTask && securityTask.comments.some((c) => c.text.includes('@qa_lead'))) ||
-        projectIssues.some((i) => i.comments.some((c) => c.text.includes('@qa_lead')))
+      (securityTask && securityTask.comments.some((c) => hasQaLeadMention(c.text))) ||
+        projectIssues.some((i) => i.comments.some((c) => hasQaLeadMention(c.text)))
     );
     const hasWatcher = Boolean(
       (securityTask && securityTask.watchers.includes(state.currentUser.id)) ||
@@ -454,7 +480,7 @@ export function validateModule(state: JiraState, moduleId: string): ModuleValida
     const rule = state.automationRules.find(
       (r) =>
         r.enabled &&
-        r.trigger === 'issue_created' &&
+        normalizeAutomationTrigger(r.trigger) === 'issue_created' &&
         r.conditionType === 'Bug' &&
         r.conditionPriority === 'High'
     );
@@ -462,7 +488,11 @@ export function validateModule(state: JiraState, moduleId: string): ModuleValida
       {
         key: 'trigger',
         label: 'ضبط المُشغّل (Trigger: Issue Created)',
-        passed: Boolean(state.automationRules.some((r) => r.enabled && r.trigger === 'issue_created')),
+        passed: Boolean(
+          state.automationRules.some(
+            (r) => r.enabled && normalizeAutomationTrigger(r.trigger) === 'issue_created'
+          )
+        ),
       },
       {
         key: 'condition_type',
@@ -487,21 +517,23 @@ export function validateModule(state: JiraState, moduleId: string): ModuleValida
     );
   } else if (moduleId === 'module-10') {
     const { story } = getModule2Entities(projectIssues);
+    const isLoginFeatureBranch = (b: string) => {
+      const normalized = b.trim().toLowerCase();
+      return (
+        normalized === 'feature/shop-2-login' ||
+        /^feature\/shop-\d+-login$/i.test(normalized)
+      );
+    };
     const targetStory =
       projectIssues.find(
-        (i) =>
-          i.type === 'Story' &&
-          i.gitBranches.some((b) => b.trim().toLowerCase() === 'feature/shop-2-login')
+        (i) => i.type === 'Story' && i.gitBranches.some(isLoginFeatureBranch)
       ) || story;
 
     const hasEnvField = state.customFields.some(
       (cf) => cf.name.trim().toLowerCase() === 'environment'
     );
     const hasGitBranch = Boolean(
-      targetStory &&
-        targetStory.gitBranches.some(
-          (b) => b.trim().toLowerCase() === 'feature/shop-2-login'
-        )
+      targetStory && targetStory.gitBranches.some(isLoginFeatureBranch)
     );
     const storyInReview = Boolean(
       targetStory && hasGitBranch && targetStory.status === 'In Review'
@@ -554,18 +586,20 @@ export function validateModule(state: JiraState, moduleId: string): ModuleValida
       linkedIssues.every((i) => i.fixVersion?.trim().toLowerCase() === 'v2.0');
     const releaseV2 = releaseV2Exists && allLinkedToV2;
     const sprint2Completed = projectSprints.some(
-      (s) => s.name.trim().toLowerCase() === 'sprint 2' && s.status === 'completed'
+      (s) => matchesSprintNumber(s.name, 2) && s.status === 'completed'
     );
     const doneCount = linkedIssues.filter((i) => i.status === 'Done').length >= 2;
     const backlogReturnedCount =
       linkedIssues.filter((i) => i.returnedToBacklogFromSprint && i.status !== 'Done').length >= 1;
-    const finalJqlVerified =
-      jqlHasExactConditions(state.activeJqlQuery, {
+    const matchesCapstoneJql = (q: string) =>
+      jqlHasExactConditions(q, {
         fixVersion: 'v2.0',
         status: 'Done',
       }) ||
-      (state.activeJqlQuery.toLowerCase().includes('v2.0') &&
-        state.activeJqlQuery.toLowerCase().includes('done'));
+      (q.toLowerCase().includes('v2.0') && q.toLowerCase().includes('done'));
+    const finalJqlVerified =
+      matchesCapstoneJql(state.activeJqlQuery) ||
+      state.filters.some((f) => matchesCapstoneJql(f.jql));
 
     rules.push(
       {

@@ -27,10 +27,10 @@ export const ExerciseValidator: React.FC = () => {
   return (
     <div
       data-testid="exercise-validator"
-      className="bg-slate-900/95 border border-slate-700/90 rounded-xl p-3.5 flex flex-col justify-between shadow-sm"
+      className="bg-slate-900/95 border border-slate-600 rounded-xl p-3.5 flex flex-col justify-between shadow-sm"
     >
       <div>
-        <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-slate-800">
+        <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-slate-700">
           <div className="flex items-center gap-1.5">
             <ShieldCheck className="w-4 h-4 text-[#60A5FA] shrink-0" />
             <h3 className="text-xs font-bold text-white">
@@ -41,7 +41,7 @@ export const ExerciseValidator: React.FC = () => {
             className={`text-xs font-bold font-mono tabular-nums px-2 py-0.5 rounded-md ${
               allPassed
                 ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                : 'bg-slate-800 text-slate-300 border border-slate-700'
+                : 'bg-slate-800 text-slate-300 border border-slate-600'
             }`}
           >
             {passedCount} / {totalCount} مكتمل
@@ -57,8 +57,8 @@ export const ExerciseValidator: React.FC = () => {
               key={rule.key}
               className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs border transition-colors ${
                 rule.passed
-                  ? 'bg-emerald-950/40 border-emerald-700/50 text-emerald-200'
-                  : 'bg-slate-800/60 border-slate-700/60 text-slate-300'
+                  ? 'bg-emerald-950/40 border-emerald-600/60 text-emerald-200'
+                  : 'bg-slate-800/60 border-slate-600/80 text-slate-300'
               }`}
             >
               <div className="flex items-center gap-2 min-w-0">
@@ -89,7 +89,7 @@ export const ExerciseValidator: React.FC = () => {
       </div>
 
       {allPassed && (
-        <div className="mt-3 pt-2.5 border-t border-slate-800 flex items-center justify-between gap-2 bg-emerald-950/60 border border-emerald-700/40 px-3 py-2 rounded-lg">
+        <div className="mt-3 pt-2.5 border-t border-slate-700 flex items-center justify-between gap-2 bg-emerald-950/60 border border-emerald-600/50 px-3 py-2 rounded-lg">
           <span className="text-xs font-bold text-emerald-300">
             أحسنت! اكتملت جميع متطلبات الوحدة بنجاح.
           </span>

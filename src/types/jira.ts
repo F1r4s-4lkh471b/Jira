@@ -52,6 +52,7 @@ export interface JiraIssue {
   gitBranches: string[];
   customFieldValues: Record<string, string>;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export type SprintStatus = 'planned' | 'active' | 'completed';
@@ -62,10 +63,28 @@ export interface JiraSprint {
   name: string;
   goal: string;
   durationWeeks: number;
+  duration?: string;
   status: SprintStatus;
   startDate?: string;
   endDate?: string;
   completedAt?: string;
+}
+
+export interface UpdateSprintInput {
+  name?: string;
+  startDate?: string;
+  endDate?: string;
+  goal?: string;
+  duration?: string;
+  durationWeeks?: number;
+}
+
+export interface StartSprintPayload {
+  name: string;
+  duration: string;
+  startDate: string;
+  endDate: string;
+  goal: string;
 }
 
 export type IssueLinkType = 'blocks' | 'is blocked by' | 'duplicates' | 'relates to';
@@ -134,6 +153,37 @@ export interface JiraUser {
 export type SwimlaneMode = 'none' | 'epic' | 'assignee' | 'priority';
 export type ActiveJiraView = 'backlog' | 'board' | 'jql' | 'timeline' | 'dashboards' | 'automation' | 'settings';
 
+export type JiraActivityAction =
+  | 'created'
+  | 'updated'
+  | 'commented'
+  | 'deleted'
+  | 'subtask_added'
+  | 'subtask_toggled'
+  | 'sprint_started'
+  | 'sprint_completed';
+
+export interface JiraActivityItem {
+  id: string;
+  action: JiraActivityAction;
+  issueId?: string;
+  issueKey?: string;
+  summary: string;
+  detail?: string;
+  projectId: string;
+  actorName: string;
+  timestamp: string;
+}
+
+export interface JiraToastMessage {
+  id: string;
+  message: string;
+  issueId?: string;
+  issueKey?: string;
+  actionLabel?: string;
+  tone?: 'success' | 'info' | 'warning';
+}
+
 export interface JiraState {
   currentUser: JiraUser;
   users: JiraUser[];
@@ -148,6 +198,10 @@ export interface JiraState {
   dashboards: JiraDashboard[];
   automationRules: JiraAutomationRule[];
   customFields: JiraCustomField[];
+  recentActivity?: JiraActivityItem[];
+  recentItemIds?: string[];
+  recentProjectIds?: string[];
+  starredProjectIds?: string[];
   activeModuleId: string;
   activeView: ActiveJiraView;
   swimlaneMode: SwimlaneMode;

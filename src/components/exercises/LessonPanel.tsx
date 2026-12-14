@@ -1,29 +1,32 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useRef, useEffect, useState, useCallback } from 'react';
 import {
-  BookOpen,
   PlayCircle,
-  Sparkles,
-  Compass,
-  Rocket,
   CheckCircle2,
   Circle,
   ArrowLeft,
   ArrowRight,
-  Layers,
-  Terminal,
   Lightbulb,
   AlertTriangle,
   Briefcase,
-  Table2,
-  ListChecks,
   Globe,
   Monitor,
+  Terminal,
+  Layers,
 } from 'lucide-react';
 import { useJiraState } from '../../context/JiraStateContext';
-import { BilingualText } from '../common/BilingualText';
+import {
+  BilingualText,
+  BilingualTooltipProvider,
+} from '../common/BilingualText';
 import { LessonDiagrams } from '../lessons/LessonDiagrams.jsx';
-import { KnowledgeCheck } from './KnowledgeCheck';
+import { IntroInteractiveWidgets } from '../lessons/IntroInteractiveWidgets';
+import {
+  InteractiveTakeawaysCard,
+  InteractiveComparisonBlock,
+  CollapsibleInsightCard,
+} from '../lessons/LessonInteractiveBlocks';
 import { CapstoneRealWorldGuide } from './CapstoneRealWorldGuide';
+import { getAdjacentCurriculumSteps } from '../../utils/navigation';
 
 interface RealWorldScenario {
   title: string;
@@ -36,11 +39,27 @@ interface ComparisonTable {
   rows: string[][];
 }
 
+interface VisualGuide {
+  image: string;
+  alt: string;
+  badge?: string;
+  headerTitle?: string;
+  title: string;
+  caption: string;
+  layout?: 'inline' | 'expanded';
+  breakdown?: string[];
+  simulator_connection?: string;
+}
+
 interface SubLesson {
   id: string;
   number: string;
   title: string;
-  why_it_matters: string;
+  sidebarTitle?: string;
+  interactive_widgets?: string[];
+  intro?: string;
+  why_it_matters?: string;
+  visual_guides?: VisualGuide[];
   explanation: string | string[];
   practical_steps: string[];
   real_world_scenario?: RealWorldScenario;
@@ -48,13 +67,17 @@ interface SubLesson {
   comparison_table?: ComparisonTable;
   common_mistakes?: string[];
   pro_tips?: string[];
+  keyTakeaways?: string[];
+  simulatorLink?: string;
 }
 
 interface CurriculumUnit {
   id: string;
   order: number;
+  tier?: 'beginner' | 'intermediate' | 'advanced';
   level: string;
   title: string;
+  sidebarTitle?: string;
   summary: string;
   lessons: SubLesson[];
   exercise: {
@@ -66,10 +89,12 @@ interface CurriculumUnit {
 
 interface LessonPanelProps {
   onLaunchSimulator?: () => void;
+  onOpenGlossaryTerm?: (term: string) => void;
 }
 
 export const LessonPanel: React.FC<LessonPanelProps> = ({
   onLaunchSimulator,
+  onOpenGlossaryTerm,
 }) => {
   const {
     state,
@@ -85,20 +110,58 @@ export const LessonPanel: React.FC<LessonPanelProps> = ({
   } = useJiraState();
 
   const containerRef = useRef<HTMLElement | null>(null);
+  const [readingProgress, setReadingProgress] = useState(0);
+
+  const updateReadingProgress = useCallback(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollHeight - el.clientHeight;
+    if (maxScroll <= 0) {
+      setReadingProgress(0);
+      return;
+    }
+    const ratio = Math.min(1, Math.max(0, el.scrollTop / maxScroll));
+    setReadingProgress(ratio);
+  }, []);
 
   useEffect(() => {
     if (containerRef.current) {
       containerRef.current.scrollTo(0, 0);
     }
+    setReadingProgress(0);
   }, [state.activeModuleId, activeLessonId]);
+
+  useEffect(() => {
+    window.addEventListener('resize', updateReadingProgress);
+    return () => window.removeEventListener('resize', updateReadingProgress);
+  }, [updateReadingProgress]);
 
   const currentModule = curriculum.modules.find(
     (m) => m.id === state.activeModuleId
   ) as CurriculumUnit | undefined;
 
   const isCapstone = state.activeModuleId === curriculum.capstone_project.id;
-  const isIntroUnit1 = state.activeModuleId === 'module-0';
+  const isFoundationalModule =
+    state.activeModuleId === 'module-0' || state.activeModuleId === 'module-0b';
   const [capstoneMode, setCapstoneMode] = useState<'simulator' | 'realworld'>('simulator');
+
+  const activeTier: 'beginner' | 'intermediate' | 'advanced' = isCapstone
+    ? 'advanced'
+    : currentModule?.tier || 'beginner';
+
+  const activeTierLabel =
+    activeTier === 'beginner'
+      ? 'المستوى المبتدئ'
+      : activeTier === 'intermediate'
+      ? 'المستوى المتوسط'
+      : 'المستوى المتقدم';
+
+  const activeTierBadgeClass =
+    activeTier === 'beginner'
+      ? 'bg-emerald-500/[0.08] dark:bg-emerald-400/[0.12] text-emerald-700 dark:text-emerald-300 border-emerald-500/20 dark:border-emerald-400/25'
+      : activeTier === 'intermediate'
+      ? 'bg-[#0052CC]/[0.08] dark:bg-[#579DFF]/[0.14] text-[#0052CC] dark:text-[#79B8FF] border-[#0052CC]/20 dark:border-[#579DFF]/25'
+      : 'bg-indigo-500/[0.08] dark:bg-indigo-400/[0.14] text-indigo-700 dark:text-indigo-300 border-indigo-500/20 dark:border-indigo-400/25';
 
   const lessons: SubLesson[] = currentModule?.lessons || [];
   const isExerciseView = !isCapstone && activeLessonId === 'exercise';
@@ -116,18 +179,25 @@ export const LessonPanel: React.FC<LessonPanelProps> = ({
 
   const { passedCount, totalCount, allPassed, rules } = currentModuleValidation;
 
-  // Determine previous and next modules in curriculum order
+  // Determine previous and next modules & unified curriculum navigation steps
   const currentModuleIdx = curriculum.modules.findIndex(
     (m) => m.id === state.activeModuleId
   );
-  const prevModule =
-    currentModuleIdx > 0 ? curriculum.modules[currentModuleIdx - 1] : null;
-  const nextModuleId =
+  const nextModule =
     currentModuleIdx >= 0 && currentModuleIdx < curriculum.modules.length - 1
-      ? curriculum.modules[currentModuleIdx + 1].id
-      : currentModuleIdx === curriculum.modules.length - 1
-      ? curriculum.capstone_project.id
+      ? curriculum.modules[currentModuleIdx + 1]
       : null;
+  const nextModuleId = nextModule
+    ? nextModule.id
+    : currentModuleIdx === curriculum.modules.length - 1
+    ? curriculum.capstone_project.id
+    : null;
+
+  const { prevStep, nextStep } = getAdjacentCurriculumSteps(
+    curriculum,
+    state.activeModuleId,
+    isCapstone ? 'exercise' : activeLessonId
+  );
 
   const canPreparePrerequisites = [
     'module-2',
@@ -167,33 +237,20 @@ export const LessonPanel: React.FC<LessonPanelProps> = ({
 
   // Previous / Next Sub-Lesson Handlers (strictly navigation — never auto-completes)
   const handlePrevSubLesson = () => {
-    if (isExerciseView && lessons.length > 0) {
-      setActiveLessonId(lessons[lessons.length - 1].id);
-      return;
-    }
-    if (activeLessonIndex > 0) {
-      setActiveLessonId(lessons[activeLessonIndex - 1].id);
-      return;
-    }
-    if (prevModule) {
-      const prevLessons = prevModule.lessons || [];
-      const targetLessonId =
-        prevLessons.length > 0 ? prevLessons[prevLessons.length - 1].id : 'exercise';
-      setActiveModuleId(prevModule.id, targetLessonId);
+    if (!prevStep) return;
+    if (prevStep.moduleId === state.activeModuleId) {
+      setActiveLessonId(prevStep.lessonId);
+    } else {
+      setActiveModuleId(prevStep.moduleId, prevStep.lessonId);
     }
   };
 
   const handleNextSubLesson = () => {
-    if (!isExerciseView && activeLessonIndex >= 0 && activeLessonIndex < lessons.length - 1) {
-      setActiveLessonId(lessons[activeLessonIndex + 1].id);
-      return;
-    }
-    if (!isExerciseView && isFinalSubLesson) {
-      setActiveLessonId('exercise');
-      return;
-    }
-    if (nextModuleId) {
-      setActiveModuleId(nextModuleId);
+    if (!nextStep) return;
+    if (nextStep.moduleId === state.activeModuleId) {
+      setActiveLessonId(nextStep.lessonId);
+    } else {
+      setActiveModuleId(nextStep.moduleId, nextStep.lessonId);
     }
   };
 
@@ -201,181 +258,190 @@ export const LessonPanel: React.FC<LessonPanelProps> = ({
     activeLesson && completedLessonIds.includes(activeLesson.id)
   );
 
-  const canGoPrev =
-    isExerciseView || activeLessonIndex > 0 || Boolean(prevModule);
+  const canGoPrev = Boolean(prevStep);
+
+  const lessonRenderKey = `${state.activeModuleId}-${
+    isCapstone ? 'capstone' : activeLessonId
+  }`;
+  const isIntroLesson = activeLesson?.id === 'intro-what-is-jira';
+
+  const showDetailedExerciseCta =
+    isFinalSubLesson || isExerciseView || (isCapstone && capstoneMode === 'simulator');
+  const showSimulatorCta = !(isCapstone && capstoneMode === 'realworld');
+
+  const leadInText = isCapstone
+    ? (curriculum.capstone_project as { intro?: string; scenario: string }).intro ||
+      curriculum.capstone_project.scenario
+    : isExerciseView
+    ? currentModule?.summary || ''
+    : activeLesson?.intro || activeLesson?.why_it_matters || '';
 
   return (
     <section
       ref={containerRef}
+      onScroll={updateReadingProgress}
       aria-label="صفحة قراءة الدرس والتمرين العملي"
-      className="h-full flex-1 overflow-y-auto bg-[#F8FAFC] dark:bg-[#0B1120] text-slate-900 dark:text-slate-100 select-none transition-colors"
+      className="relative h-full flex-1 overflow-y-auto overflow-x-hidden bg-white dark:bg-[#0B0F19] text-[#0F172A] dark:text-[#F1F5F9] transition-colors duration-150"
     >
-      {/* Centered Spacious Editorial Reading Container (max-w-4xl mx-auto) */}
-      <div className="max-w-4xl mx-auto px-6 sm:px-12 py-10 sm:py-12 space-y-8">
-        {/* 1. Open, Spacious, Borderless Editorial Lesson Header */}
+      {/* Crisp 3px Live Sticky Reading Progress Bar (z-10 stays cleanly beneath TopHeader dropdowns & mobile drawer) */}
+      <div
+        role="progressbar"
+        aria-label="تقدم قراءة الدرس"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(readingProgress * 100)}
+        data-testid="lesson-reading-progress-bar"
+        className="sticky top-0 z-10 h-[3px] w-full bg-slate-200/50 dark:bg-slate-800/60 pointer-events-none select-none"
+      >
+        <div
+          className="h-full w-full bg-gradient-to-l from-[#0052CC] via-[#2684FF] to-[#0052CC] dark:from-[#579DFF] dark:via-[#85B8FF] dark:to-[#579DFF] origin-right transition-transform duration-100 ease-out motion-reduce:transition-none"
+          style={{ transform: `scaleX(${readingProgress})` }}
+        />
+      </div>
+
+      {/* Calm, Distraction-Free Editorial Reading Canvas (max-w-[740px]) */}
+      <BilingualTooltipProvider enabled onOpenGlossaryTerm={onOpenGlossaryTerm}>
+      <article
+        key={lessonRenderKey}
+        className="max-w-[740px] mx-auto px-5 sm:px-8 pt-9 sm:pt-11 pb-16 space-y-8 animate-lesson-reveal"
+      >
+        {/* 1. Coursera-Style Academic Lesson Header & Metadata Strip */}
         <header
           data-testid="editorial-lesson-header"
-          className="border-b border-slate-200/90 dark:border-slate-800/90 pb-7 space-y-4"
+          className="border-b border-slate-200/70 dark:border-slate-700 pb-7 space-y-4"
         >
-          {/* Subtle Top Metadata & Breadcrumb Row */}
+          {/* Lesson Header Metadata Strip: Level Badge, Module Title & Completion Status */}
           <nav
-            aria-label="مسار الدرس الحالي"
+            aria-label="مسار الدرس والبيانات الوصفية"
             data-testid="lesson-breadcrumb"
-            className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400"
+            className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-y-2 gap-x-3 text-[12.5px] text-slate-500 dark:text-slate-400"
           >
-            <div className="flex flex-wrap items-center gap-2 font-medium">
-              <span className="inline-flex items-center gap-1.5 font-bold text-[#0C66E4] dark:text-[#60A5FA]">
-                <BookOpen className="w-3.5 h-3.5 shrink-0" />
-                <span>
-                  {isCapstone
-                    ? 'المشروع الختامي'
-                    : `الوحدة ${currentModule?.order}`}
-                </span>
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0">
+              {/* Crisp 3-Level Tier Badge */}
+              <span
+                data-testid="lesson-tier-badge"
+                className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-[11.5px] font-semibold border shrink-0 whitespace-nowrap ${activeTierBadgeClass}`}
+              >
+                {activeTierLabel}
               </span>
 
-              <span className="text-slate-300 dark:text-slate-700">/</span>
+              <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 shrink-0">
+                /
+              </span>
 
-              {isCapstone ? (
-                <span className="text-slate-700 dark:text-slate-300 font-semibold">
-                  تطبيق عملي شامل
-                </span>
-              ) : isExerciseView ? (
-                <span className="text-amber-600 dark:text-amber-400 font-bold">
-                  التمرين العملي
-                </span>
-              ) : (
-                <span className="text-slate-700 dark:text-slate-300 font-semibold">
-                  الدرس{' '}
-                  <span dir="ltr" className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                    {activeLesson?.number}
-                  </span>
-                </span>
-              )}
+              {/* Module Title & Lesson Position */}
+              <span className="font-semibold text-slate-800 dark:text-slate-200 shrink-0 whitespace-nowrap">
+                {isCapstone
+                  ? 'المشروع الختامي'
+                  : `الوحدة ${currentModule?.order}`}
+              </span>
 
               {!isCapstone && currentModule?.title && (
                 <>
-                  <span className="text-slate-300 dark:text-slate-700 hidden sm:inline">·</span>
-                  <span className="text-slate-500 dark:text-slate-400 hidden sm:inline truncate max-w-md">
+                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 hidden md:inline shrink-0">
+                    ·
+                  </span>
+                  <span className="text-slate-500 dark:text-slate-400 hidden md:inline truncate max-w-[220px]">
                     <BilingualText
                       text={currentModule.title.replace(/^الوحدة\s+\d+\s*:\s*/, '')}
-                      badgeClassName="font-mono text-xs text-slate-700 dark:text-slate-300 mx-0.5"
+                      badgeClassName="font-mono text-[11.5px] text-slate-600 dark:text-slate-300 mx-0.5"
                     />
                   </span>
                 </>
               )}
+
+              {!isCapstone && (
+                <>
+                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-700 shrink-0">
+                    /
+                  </span>
+                  {isExerciseView ? (
+                    <span className="text-slate-700 dark:text-slate-200 font-medium shrink-0 whitespace-nowrap">
+                      التمرين العملي
+                    </span>
+                  ) : (
+                    <span className="text-slate-600 dark:text-slate-300 font-medium shrink-0 whitespace-nowrap">
+                      الدرس{' '}
+                      <span dir="ltr" className="font-mono text-[12px] text-slate-800 dark:text-slate-200 tabular-nums">
+                        {activeLesson?.number}
+                      </span>
+                    </span>
+                  )}
+                </>
+              )}
             </div>
 
-            {/* Subtle Level & Status Metadata */}
-            <div className="flex items-center gap-2 shrink-0">
-              {!isCapstone && currentModule?.level && (
-                <span className="px-2.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700/70 font-semibold">
-                  المستوى: {currentModule.level}
-                </span>
-              )}
-
+            {/* Completion / Exercise Status */}
+            <div className="flex items-center gap-2.5 text-[12px] text-slate-500 dark:text-slate-400 shrink-0">
               {activeLesson && !isExerciseView && isCurrentLessonCompleted && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-bold">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 dark:text-emerald-400" />
+                <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-medium">
+                  <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.8} />
                   <span>مكتمل</span>
                 </span>
               )}
 
-              {(isExerciseView || isCapstone) && !isIntroUnit1 && (
+              {(isExerciseView || isCapstone) && !isFoundationalModule && (
                 <span
-                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border font-bold ${
+                  className={`inline-flex items-center gap-1 font-medium tabular-nums ${
                     allPassed
-                      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
-                      : 'bg-slate-100 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700/70 text-slate-600 dark:text-slate-300'
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-slate-600 dark:text-slate-300'
                   }`}
                 >
-                  {allPassed && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />}
+                  {allPassed && <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.8} />}
                   <span>
-                    حالة التمرين: {passedCount}/{totalCount}
+                    التمرين: {passedCount}/{totalCount}
                   </span>
                 </span>
               )}
             </div>
           </nav>
 
-          {/* Bold, Crisp Editorial Lesson Title (Inline English Terms without Awkward Boxes) */}
-          <h1 className="text-2xl sm:text-3xl lg:text-[32px] font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.45]">
+          {/* Crisp Editorial Title */}
+          <h1 className="text-2xl sm:text-[30px] font-bold tracking-tight text-slate-950 dark:text-white leading-[1.38] text-balance">
             {isCapstone ? (
               <BilingualText
                 text={curriculum.capstone_project.title}
-                badgeClassName="font-mono font-extrabold text-[#0C66E4] dark:text-[#60A5FA] mx-0.5"
+                disableTooltips
               />
             ) : isExerciseView ? (
               <span>
                 التمرين العملي للوحدة {currentModule?.order}:{' '}
                 <BilingualText
                   text={currentModule?.exercise.title || ''}
-                  badgeClassName="font-mono font-extrabold text-[#0C66E4] dark:text-[#60A5FA] mx-0.5"
+                  disableTooltips
                 />
               </span>
             ) : (
               <BilingualText
                 text={activeLesson?.title || ''}
-                badgeClassName="font-mono font-extrabold text-[#0C66E4] dark:text-[#60A5FA] mx-0.5"
+                disableTooltips
               />
             )}
           </h1>
+
+          {/* Crisp, Direct 1–2 Sentence Documentation Lead-In (Linear / Stripe Docs Style) */}
+          {leadInText && (
+            <p
+              data-testid="lesson-lead-in"
+              className="text-[16px] sm:text-[17px] text-slate-600 dark:text-slate-300 leading-[1.85] font-normal max-w-[66ch]"
+            >
+              <BilingualText text={leadInText} />
+            </p>
+          )}
         </header>
 
-        {/* 2. Sleek Opening Lead-In: "الهدف والأهمية" (Side-Accented Editorial Callout) */}
-        {activeLesson && (
-          <div
-            data-testid="lesson-why-it-matters"
-            className="border-r-4 border-[#0C66E4] dark:border-[#388BFF] bg-slate-100/70 dark:bg-slate-900/50 rounded-l-xl pr-5 pl-5 py-4 space-y-1.5"
-          >
-            <div className="flex items-center gap-2 text-xs font-bold text-[#0C66E4] dark:text-[#60A5FA]">
-              <Compass className="w-4 h-4 shrink-0" />
-              <span>الهدف والأهمية العملية</span>
-            </div>
-            <p className="text-sm sm:text-base text-slate-700 dark:text-slate-200 leading-relaxed">
-              <BilingualText
-                text={activeLesson.why_it_matters}
-                badgeClassName="font-mono text-xs sm:text-sm font-semibold text-[#0C66E4] dark:text-[#93C5FD] mx-0.5"
-              />
-            </p>
-          </div>
-        )}
-
-        {isExerciseView && currentModule && (
-          <div className="border-r-4 border-amber-500 bg-amber-500/5 dark:bg-amber-500/10 rounded-l-xl pr-5 pl-5 py-4 space-y-1.5">
-            <div className="flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-400">
-              <Compass className="w-4 h-4 shrink-0" />
-              <span>ملخص الوحدة التدريبية قبل التطبيق العملي</span>
-            </div>
-            <p className="text-sm sm:text-base text-slate-700 dark:text-slate-200 leading-relaxed">
-              <BilingualText
-                text={currentModule.summary}
-                badgeClassName="font-mono text-xs sm:text-sm font-semibold text-[#0C66E4] dark:text-[#93C5FD] mx-0.5"
-              />
-            </p>
-          </div>
-        )}
+        {/* 2. Flagship Interactive Opening Lesson Widgets (Lesson #1 Only) */}
+        {isIntroLesson && <IntroInteractiveWidgets />}
 
         {isCapstone && (
           <div className="space-y-6">
-            <div className="border-r-4 border-amber-500 bg-amber-500/5 dark:bg-amber-500/10 rounded-l-xl pr-5 pl-5 py-4 space-y-1.5">
-              <div className="flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-400">
-                <Compass className="w-4 h-4 shrink-0" />
-                <span>سيناريو مشروع التخرج التطبيقي</span>
-              </div>
-              <p className="text-sm sm:text-base text-slate-700 dark:text-slate-200 leading-relaxed">
-                <BilingualText
-                  text={curriculum.capstone_project.scenario}
-                  badgeClassName="font-mono text-xs sm:text-sm font-semibold text-[#0C66E4] dark:text-[#93C5FD] mx-0.5"
-                />
-              </p>
-            </div>
-
             {/* Dual-Mode Segmented Tab Switch on Capstone Page */}
             <div
               data-testid="capstone-mode-tabs"
               role="tablist"
               aria-label="اختيار وضع تطبيق المشروع الختامي"
-              className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-1.5 rounded-2xl bg-slate-200/80 dark:bg-slate-900 border border-slate-300/80 dark:border-slate-800"
+              className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100/90 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-600 select-none"
             >
               <button
                 type="button"
@@ -383,13 +449,13 @@ export const LessonPanel: React.FC<LessonPanelProps> = ({
                 aria-selected={capstoneMode === 'simulator'}
                 data-testid="capstone-tab-simulator"
                 onClick={() => setCapstoneMode('simulator')}
-                className={`flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-[13px] font-semibold transition-all duration-150 cursor-pointer ${
                   capstoneMode === 'simulator'
-                    ? 'bg-white dark:bg-slate-800 text-[#0C66E4] dark:text-[#60A5FA] shadow-sm border border-slate-200/90 dark:border-slate-700'
+                    ? 'bg-white dark:bg-slate-800 text-[#0052CC] dark:text-[#79B8FF] border border-slate-200/80 dark:border-slate-600'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
               >
-                <Monitor className="w-4 h-4 shrink-0" />
+                <Monitor className="w-4 h-4 shrink-0" strokeWidth={1.7} />
                 <span>الخيار 1: التطبيق في المحاكي المدمج</span>
               </button>
 
@@ -399,13 +465,13 @@ export const LessonPanel: React.FC<LessonPanelProps> = ({
                 aria-selected={capstoneMode === 'realworld'}
                 data-testid="capstone-tab-realworld"
                 onClick={() => setCapstoneMode('realworld')}
-                className={`flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-[13px] font-semibold transition-all duration-150 cursor-pointer ${
                   capstoneMode === 'realworld'
-                    ? 'bg-white dark:bg-slate-800 text-[#0C66E4] dark:text-[#60A5FA] shadow-sm border border-slate-200/90 dark:border-slate-700'
+                    ? 'bg-white dark:bg-slate-800 text-[#0052CC] dark:text-[#79B8FF] border border-slate-200/80 dark:border-slate-600'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
               >
-                <Globe className="w-4 h-4 shrink-0" />
+                <Globe className="w-4 h-4 shrink-0" strokeWidth={1.7} />
                 <span>الخيار 2: التحدي الواقعي على موقع Jira الرسمي</span>
               </button>
             </div>
@@ -417,488 +483,672 @@ export const LessonPanel: React.FC<LessonPanelProps> = ({
           <CapstoneRealWorldGuide />
         )}
 
-        {/* 3. Bespoke Inline SVG / Annotated Visual Diagram for this Sub-Lesson */}
+        {/* 2.5 Official Jira Cloud Visual Guides & Dedicated Arabic Explanations */}
+        {activeLesson?.visual_guides && activeLesson.visual_guides.length > 0 && (
+          <section
+            aria-label="المراجع البصرية من Jira Cloud"
+            className="space-y-6"
+          >
+            {activeLesson.visual_guides.map((guide, gIdx) => {
+              const isExpandedLayout =
+                guide.layout === 'expanded' ||
+                (!guide.layout &&
+                  (guide.image.includes('start-navigate-jira') ||
+                    guide.image.includes('Navigate-')));
+
+              return (
+                <figure
+                  key={`${activeLesson.id}-vg-${gIdx}`}
+                  data-testid="lesson-visual-guide"
+                  data-layout={isExpandedLayout ? 'expanded' : 'inline'}
+                  className={`my-6 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900/70 overflow-hidden transition-colors duration-150 ${
+                    isExpandedLayout ? 'lg:-mx-10 xl:-mx-16' : ''
+                  }`}
+                >
+                  {/* Slim Editorial Top Reference Header Bar */}
+                  <div
+                    dir="rtl"
+                    className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-900/95 flex flex-wrap items-center gap-x-2.5 gap-y-1"
+                  >
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#0052CC]/[0.08] dark:bg-[#579DFF]/[0.14] border border-[#0052CC]/15 dark:border-[#579DFF]/25 text-[#0052CC] dark:text-[#79B8FF] text-[11.5px] font-semibold shrink-0">
+                      <Layers className="w-3 h-3 shrink-0" strokeWidth={2} />
+                      <span>مرجع من Jira Cloud</span>
+                    </span>
+
+                    <span
+                      aria-hidden="true"
+                      className="text-slate-300 dark:text-slate-700 hidden sm:inline"
+                    >
+                      ·
+                    </span>
+
+                    <span className="text-[12.5px] sm:text-[13px] font-semibold text-slate-800 dark:text-slate-100 leading-snug">
+                      <BilingualText
+                        text={guide.headerTitle || guide.title}
+                        badgeClassName="font-mono text-[12px] text-[#0052CC] dark:text-[#79B8FF] mx-0.5"
+                      />
+                    </span>
+                  </div>
+
+                  {/* Direct Full-Width Visual Rendering (Zero Zoom Buttons / Zero Overlays) */}
+                  <div className="bg-white border-b border-slate-200/85 dark:border-slate-700 overflow-hidden">
+                    <img
+                      src={guide.image}
+                      alt={guide.alt}
+                      loading="eager"
+                      className="w-full h-auto block"
+                    />
+                  </div>
+
+                  {/* Dedicated Structured Arabic Caption & Breakdown */}
+                  <figcaption className="px-5 py-4 sm:py-5 space-y-3.5 bg-white dark:bg-slate-900/60">
+                    <p className="text-[14px] sm:text-[14.5px] text-slate-700 dark:text-slate-300 leading-[1.85]">
+                      <BilingualText
+                        text={guide.caption}
+                        badgeClassName="font-mono text-[12.5px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[#0052CC] dark:text-[#79B8FF] inline-block mx-0.5"
+                      />
+                    </p>
+
+                    {guide.breakdown && guide.breakdown.length > 0 && (
+                      <ul
+                        className={
+                          guide.breakdown.length >= 6
+                            ? 'grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2.5 pt-1'
+                            : 'space-y-2 pt-0.5'
+                        }
+                      >
+                        {guide.breakdown.map((item, bIdx) => (
+                          <li
+                            key={bIdx}
+                            className="flex items-start gap-2.5 text-[13.5px] sm:text-[14px] text-slate-700 dark:text-slate-300 leading-[1.8]"
+                          >
+                            <span className="w-5 h-5 rounded-md bg-[#0052CC]/10 dark:bg-[#579DFF]/15 text-[#0052CC] dark:text-[#79B8FF] font-mono text-[11px] font-bold flex items-center justify-center shrink-0 mt-1 tabular-nums">
+                              {bIdx + 1}
+                            </span>
+                            <span>
+                              <BilingualText
+                                text={item}
+                                badgeClassName="font-mono text-[12px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-600 text-[#0052CC] dark:text-[#79B8FF] inline-block mx-0.5"
+                              />
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+
+                    {guide.simulator_connection && (
+                      <div className="pt-3 border-t border-slate-200/70 dark:border-slate-700 flex items-start gap-2.5 text-[13px] text-slate-600 dark:text-slate-300 leading-[1.8]">
+                        <Monitor
+                          className="w-4 h-4 text-[#0052CC] dark:text-[#579DFF] shrink-0 mt-1"
+                          strokeWidth={1.8}
+                        />
+                        <span>
+                          <strong className="font-semibold text-slate-800 dark:text-slate-100 ml-1">
+                            الربط بالمحاكي:
+                          </strong>
+                          <BilingualText
+                            text={guide.simulator_connection}
+                            badgeClassName="font-mono text-[12px] px-1.5 py-0.5 rounded bg-[#0052CC]/[0.07] dark:bg-[#579DFF]/[0.14] text-[#0052CC] dark:text-[#79B8FF] inline-block mx-0.5"
+                          />
+                        </span>
+                      </div>
+                    )}
+                  </figcaption>
+                </figure>
+              );
+            })}
+          </section>
+        )}
+
+        {/* 3. Bespoke Inline SVG / Annotated Visual Diagram */}
         {activeLesson?.diagram_id && (
           <LessonDiagrams diagramId={activeLesson.diagram_id} />
         )}
 
-        {/* 4. Deep Explanation Paragraphs (الشرح المفصل والعميق) */}
+        {/* 4. Editorial Deep Explanation Prose (Airy, Unboxed, Stripe/Linear Docs Style) */}
         {activeLesson && activeLesson.explanation && (
-          <div className="bg-white dark:bg-slate-900/85 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-7 space-y-4 shadow-xs">
-            <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3 text-sm font-bold text-slate-900 dark:text-white">
-              <Layers className="w-4 h-4 text-[#0C66E4] dark:text-[#60A5FA]" />
-              <span>الشرح المفصل والمفاهيم الأساسية</span>
-            </div>
+          <section className="space-y-4">
+            <h2 className="text-[17px] font-semibold tracking-tight text-slate-900 dark:text-white">
+              الشرح المفصل والمفاهيم الأساسية
+            </h2>
 
             <div className="space-y-4">
               {(Array.isArray(activeLesson.explanation)
                 ? activeLesson.explanation
                 : [activeLesson.explanation]
               ).map((paragraph, pIdx) => (
-                <div
+                <p
                   key={pIdx}
-                  className="bg-slate-50 dark:bg-slate-950/55 border border-slate-200 dark:border-slate-800/90 rounded-xl p-4 sm:p-5 text-sm sm:text-[15px] text-slate-700 dark:text-slate-200 leading-relaxed"
+                  className="text-[15.5px] sm:text-[16px] text-slate-700 dark:text-slate-300 leading-[1.9]"
                 >
                   <BilingualText
                     text={paragraph}
-                    badgeClassName="font-mono text-xs px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800 text-[#0C66E4] dark:text-[#93C5FD] inline-block mx-0.5"
+                    badgeClassName="font-mono text-[13px] px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700/70 text-[#0052CC] dark:text-[#79B8FF] inline-block mx-0.5"
                   />
-                </div>
+                </p>
               ))}
             </div>
-          </div>
+          </section>
         )}
 
-        {/* 5. Practical Step-by-Step Guide in Jira Cloud (التطبيق خطوة بخطوة) */}
+        {/* 5. Practical Step-by-Step Guide (Clean Single-Surface Hairline List) */}
         {activeLesson &&
           activeLesson.practical_steps &&
           activeLesson.practical_steps.length > 0 && (
-            <div className="bg-white dark:bg-slate-900/85 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-7 space-y-4 shadow-xs">
-              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-                <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-                  <ListChecks className="w-4 h-4 text-[#0C66E4] dark:text-[#388BFF]" />
-                  <span>التطبيق خطوة بخطوة في Jira Cloud</span>
-                </div>
-                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                  {activeLesson.practical_steps.length} خطوات عملية
+            <section className="space-y-4 pt-2">
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 className="text-[17px] font-semibold tracking-tight text-slate-900 dark:text-white">
+                  التطبيق خطوة بخطوة في Jira Cloud
+                </h2>
+                <span className="text-[12px] font-mono text-slate-400 dark:text-slate-500 tabular-nums">
+                  {activeLesson.practical_steps.length} خطوات
                 </span>
               </div>
 
-              <ol className="space-y-3">
+              <ol className="rounded-xl border border-slate-200/70 dark:border-slate-700 bg-slate-50/45 dark:bg-slate-900/35 divide-y divide-slate-200/60 dark:divide-slate-700 overflow-hidden">
                 {activeLesson.practical_steps.map((step, sIdx) => (
                   <li
                     key={sIdx}
-                    className="flex items-start gap-3.5 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800/80 rounded-xl p-4 hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
+                    className="flex items-start gap-3.5 px-5 py-4 hover:bg-slate-50/90 dark:hover:bg-slate-800/25 transition-colors duration-150"
                   >
-                    <span className="w-6 h-6 rounded-lg bg-[#0C66E4]/15 dark:bg-[#0C66E4]/25 border border-[#0C66E4]/30 dark:border-[#0C66E4]/50 text-[#0C66E4] dark:text-[#60A5FA] font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                    <span className="w-6 h-6 rounded-md bg-[#0052CC]/10 dark:bg-[#579DFF]/15 text-[#0052CC] dark:text-[#79B8FF] font-mono text-[12px] font-semibold flex items-center justify-center shrink-0 mt-1 tabular-nums">
                       {sIdx + 1}
                     </span>
-                    <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed flex-1">
+                    <p className="text-[14.5px] sm:text-[15px] text-slate-700 dark:text-slate-300 leading-[1.9] flex-1">
                       <BilingualText
                         text={step}
-                        badgeClassName="font-mono text-xs px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800 text-[#0C66E4] dark:text-[#93C5FD] inline-block mx-0.5"
+                        badgeClassName="font-mono text-[12.5px] px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70 text-[#0052CC] dark:text-[#79B8FF] inline-block mx-0.5"
                       />
                     </p>
                   </li>
                 ))}
               </ol>
-            </div>
+            </section>
           )}
 
-        {/* 6. Real-World Scenario Box (سيناريو واقعي من بيئة العمل) */}
+        {/* 6. Real-World Scenario Callout (Collapsible Editorial Callout) */}
         {activeLesson && activeLesson.real_world_scenario && (
-          <div className="bg-emerald-50/80 dark:bg-emerald-950/35 border border-emerald-500/40 dark:border-emerald-700/50 rounded-2xl p-5 sm:p-6 space-y-2.5 shadow-xs">
-            <div className="flex items-center gap-2 text-xs font-bold text-emerald-700 dark:text-emerald-400">
-              <Briefcase className="w-4 h-4 shrink-0" />
-              <span>{activeLesson.real_world_scenario.title}</span>
-            </div>
-            <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
-              <BilingualText
-                text={activeLesson.real_world_scenario.description}
-                badgeClassName="font-mono text-xs px-1.5 py-0.2 rounded bg-emerald-200/60 dark:bg-emerald-900/60 text-emerald-900 dark:text-emerald-200 inline-block mx-0.5"
-              />
+          <CollapsibleInsightCard
+            lessonKey={lessonRenderKey}
+            tone="emerald"
+            icon={<Briefcase className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />}
+            title={activeLesson.real_world_scenario.title}
+            badgeText="عرض المثال"
+          >
+            <p className="text-[14.5px] sm:text-[15px] text-slate-700 dark:text-slate-300 leading-[1.9]">
+              <BilingualText text={activeLesson.real_world_scenario.description} />
             </p>
-          </div>
+          </CollapsibleInsightCard>
         )}
 
-        {/* 7. Comparison Table (جدول مقارنة توضيحي) */}
+        {/* 7. Interactive Comparison Block (Table View + Interactive Card Explorer) */}
         {activeLesson && activeLesson.comparison_table && (
-          <div className="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs">
-            <div className="px-5 py-3.5 bg-slate-100 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-700/80 flex items-center gap-2">
-              <Table2 className="w-4 h-4 text-[#0C66E4] dark:text-[#60A5FA] shrink-0" />
-              <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-                {activeLesson.comparison_table.title}
-              </h3>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-right text-xs sm:text-sm border-collapse">
-                <thead>
-                  <tr className="bg-slate-50 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 text-[#0C66E4] dark:text-[#93C5FD]">
-                    {activeLesson.comparison_table.headers.map((h, hIdx) => (
-                      <th
-                        key={hIdx}
-                        className="px-4 py-3 font-bold whitespace-nowrap border-l border-slate-200 dark:border-slate-800/80 last:border-l-0"
-                      >
-                        <BilingualText
-                          text={h}
-                          badgeClassName="font-mono text-xs px-1.5 py-0.2 rounded bg-slate-200 dark:bg-slate-800 text-[#0C66E4] dark:text-[#93C5FD] inline-block mx-0.5"
-                        />
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-slate-800/80">
-                  {activeLesson.comparison_table.rows.map((row, rIdx) => (
-                    <tr
-                      key={rIdx}
-                      className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
-                    >
-                      {row.map((cell, cIdx) => (
-                        <td
-                          key={cIdx}
-                          className={`px-4 py-3 leading-relaxed border-l border-slate-200 dark:border-slate-800/60 last:border-l-0 ${
-                            cIdx === 0
-                              ? 'font-bold text-slate-900 dark:text-white bg-slate-50/80 dark:bg-slate-900/60'
-                              : 'text-slate-700 dark:text-slate-300'
-                          }`}
-                        >
-                          <BilingualText
-                            text={cell}
-                            badgeClassName="font-mono text-xs px-1.5 py-0.2 rounded bg-slate-200/80 dark:bg-slate-800 text-[#0C66E4] dark:text-[#93C5FD] inline-block mx-0.5"
-                          />
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <InteractiveComparisonBlock
+            lessonKey={lessonRenderKey}
+            title={activeLesson.comparison_table.title}
+            headers={activeLesson.comparison_table.headers}
+            rows={activeLesson.comparison_table.rows}
+          />
         )}
 
-        {/* 8. Common Mistakes & Pro Tips (أخطاء شائعة ونصائح احترافية) */}
+        {/* 8. Collapsible Common Mistakes & Pro Tips Callouts */}
         {activeLesson &&
           ((activeLesson.common_mistakes &&
             activeLesson.common_mistakes.length > 0) ||
             (activeLesson.pro_tips && activeLesson.pro_tips.length > 0)) && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Amber Common Mistakes Box */}
+            <div className="space-y-4">
               {activeLesson.common_mistakes &&
                 activeLesson.common_mistakes.length > 0 && (
-                  <div className="bg-amber-50/80 dark:bg-amber-950/35 border border-amber-500/40 rounded-2xl p-5 space-y-3">
-                    <div className="flex items-center gap-2 text-xs font-bold text-amber-800 dark:text-amber-300">
-                      <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                      <span>أخطاء شائعة يجب تجنبها</span>
-                    </div>
-                    <ul className="space-y-2 text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+                  <CollapsibleInsightCard
+                    lessonKey={lessonRenderKey}
+                    tone="amber"
+                    icon={
+                      <AlertTriangle
+                        className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0"
+                        strokeWidth={1.8}
+                      />
+                    }
+                    title="أخطاء شائعة يجب تجنبها"
+                    badgeText={`${activeLesson.common_mistakes.length} نقاط`}
+                  >
+                    <ul className="space-y-2 text-[14px] text-slate-700 dark:text-slate-300 leading-[1.85]">
                       {activeLesson.common_mistakes.map((mistake, mIdx) => (
-                        <li key={mIdx} className="flex items-start gap-2">
-                          <span className="text-amber-600 dark:text-amber-400 font-bold mt-0.5">•</span>
+                        <li key={mIdx} className="flex items-start gap-2.5">
+                          <span className="text-amber-600 dark:text-amber-400 font-semibold mt-0.5">
+                            •
+                          </span>
                           <span>
-                            <BilingualText
-                              text={mistake}
-                              badgeClassName="font-mono text-[11px] px-1.5 py-0.2 rounded bg-amber-200/70 dark:bg-amber-900/50 text-amber-900 dark:text-amber-200 inline-block mx-0.5"
-                            />
+                            <BilingualText text={mistake} />
                           </span>
                         </li>
                       ))}
                     </ul>
-                  </div>
+                  </CollapsibleInsightCard>
                 )}
 
-              {/* Blue Pro Tips Box */}
               {activeLesson.pro_tips && activeLesson.pro_tips.length > 0 && (
-                <div className="bg-[#0C66E4]/8 dark:bg-[#0C66E4]/15 border border-[#0C66E4]/30 dark:border-[#0C66E4]/45 rounded-2xl p-5 space-y-3">
-                  <div className="flex items-center gap-2 text-xs font-bold text-[#0C66E4] dark:text-[#60A5FA]">
-                    <Lightbulb className="w-4 h-4 text-[#0C66E4] dark:text-[#60A5FA] shrink-0" />
-                    <span>نصائح احترافية</span>
-                  </div>
-                  <ul className="space-y-2 text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+                <CollapsibleInsightCard
+                  lessonKey={lessonRenderKey}
+                  tone="blue"
+                  icon={<Lightbulb className="w-3.5 h-3.5 shrink-0" strokeWidth={1.8} />}
+                  title="نصيحة احترافية"
+                  badgeText={`${activeLesson.pro_tips.length} نصائح`}
+                >
+                  <ul className="space-y-2 text-[14px] text-slate-700 dark:text-slate-300 leading-[1.85]">
                     {activeLesson.pro_tips.map((tip, tIdx) => (
-                      <li key={tIdx} className="flex items-start gap-2">
-                        <span className="text-[#0C66E4] dark:text-[#60A5FA] font-bold mt-0.5">✓</span>
+                      <li key={tIdx} className="flex items-start gap-2.5">
+                        <span className="text-[#0052CC] dark:text-[#579DFF] font-semibold mt-0.5">
+                          ✓
+                        </span>
                         <span>
-                          <BilingualText
-                            text={tip}
-                            badgeClassName="font-mono text-[11px] px-1.5 py-0.2 rounded bg-[#0C66E4]/15 dark:bg-[#0C66E4]/30 text-[#0C66E4] dark:text-white inline-block mx-0.5"
-                          />
+                          <BilingualText text={tip} />
                         </span>
                       </li>
                     ))}
                   </ul>
-                </div>
+                </CollapsibleInsightCard>
               )}
             </div>
           )}
 
-        {/* 8.5. Quick Knowledge Check (MCQs) at the end of conceptual sub-lessons */}
-        {activeLesson && !isExerciseView && (
-          <KnowledgeCheck lessonId={activeLesson.id} />
-        )}
-
-        {/* 9. Manual Completion Toggle + Sub-Lesson Bottom Navigation Bar */}
-        {!isCapstone && (
-          <div
-            data-testid="sublesson-navigation-bar"
-            className="bg-white dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-2xs"
-          >
-            {/* Prominent Manual Sub-Lesson Completion Toggle */}
-            {activeLesson && !isExerciseView && (
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200 dark:border-slate-800/80">
-                <div className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-                  {isCurrentLessonCompleted
-                    ? 'تم تحديد هذا الدرس كمكتمل. يمكنك إلغاء التحديد في أي وقت للمراجعة لاحقاً.'
-                    : 'هل أنهيت قراءة وفهم هذا الدرس؟ حدّده كمكتمل لتحديث تقدمك في الوحدة.'}
-                </div>
-
-                <button
-                  type="button"
-                  data-testid="toggle-lesson-complete-btn"
-                  aria-pressed={isCurrentLessonCompleted}
-                  onClick={() => toggleLessonCompleted(activeLesson.id)}
-                  className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer shrink-0 ${
-                    isCurrentLessonCompleted
-                      ? 'bg-emerald-500/15 dark:bg-emerald-600/20 hover:bg-emerald-500/25 dark:hover:bg-emerald-600/30 border border-emerald-500/60 text-emerald-700 dark:text-emerald-300 shadow-xs'
-                      : 'bg-transparent hover:bg-emerald-500/10 border border-slate-300 dark:border-slate-600 hover:border-emerald-500/70 text-slate-800 dark:text-slate-100 hover:text-emerald-700 dark:hover:text-emerald-300'
-                  }`}
-                >
-                  {isCurrentLessonCompleted ? (
-                    <>
-                      <CheckCircle2 className="w-4 h-4 text-emerald-500 dark:text-emerald-400 shrink-0" />
-                      <span>مكتمل ✓</span>
-                    </>
-                  ) : (
-                    <>
-                      <Circle className="w-4 h-4 text-slate-400 shrink-0" />
-                      <span>تحديد الدرس كمكتمل</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            )}
-
-            {/* Previous / Next Navigation Controls */}
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <button
-                type="button"
-                onClick={handlePrevSubLesson}
-                disabled={!canGoPrev}
-                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition-colors ${
-                  canGoPrev
-                    ? 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 cursor-pointer'
-                    : 'bg-slate-100/50 dark:bg-slate-900/50 text-slate-400 dark:text-slate-600 border-slate-200/60 dark:border-slate-800/60 cursor-not-allowed'
-                }`}
-              >
-                <ArrowRight className="w-4 h-4 shrink-0" />
-                <span>الدرس السابق</span>
-              </button>
-
-              <div className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
-                {isExerciseView
-                  ? `الوحدة ${currentModule?.order} · التمرين العملي`
-                  : `الدرس ${activeLesson?.number} (${activeLessonIndex + 1} من ${lessons.length})`}
-              </div>
-
-              {!isExerciseView ? (
-                <button
-                  type="button"
-                  onClick={handleNextSubLesson}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-[#0C66E4] hover:bg-[#0055CC] text-white transition-colors shadow-md cursor-pointer"
-                >
-                  <span>
-                    {isFinalSubLesson
-                      ? 'الدرس التالي (التمرين العملي للوحدة)'
-                      : `الدرس التالي (${lessons[activeLessonIndex + 1]?.number})`}
-                  </span>
-                  <ArrowLeft className="w-4 h-4 shrink-0" />
-                </button>
-              ) : nextModuleId ? (
-                <button
-                  type="button"
-                  onClick={() => setActiveModuleId(nextModuleId)}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer"
-                >
-                  <span>الانتقال إلى الوحدة التالية</span>
-                  <ArrowLeft className="w-4 h-4 shrink-0" />
-                </button>
-              ) : null}
-            </div>
-          </div>
-        )}
-
         {/* Capstone Step-by-Step Tasks Section (Option 1: Built-in Simulator) */}
         {isCapstone && capstoneMode === 'simulator' && (
-          <div className="bg-white dark:bg-slate-900/85 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4 shadow-xs">
-            <div className="flex items-center gap-2 text-sm font-bold text-[#0C66E4] dark:text-[#60A5FA]">
-              <Terminal className="w-4 h-4" />
-              <span>خطوات التنفيذ المطلوبة في مشروع التخرج:</span>
+          <section className="space-y-4 pt-1">
+            <div className="flex items-center gap-2 text-[16px] font-semibold text-slate-900 dark:text-white">
+              <Terminal className="w-4 h-4 text-[#0052CC] dark:text-[#579DFF]" strokeWidth={1.8} />
+              <span>خطوات التنفيذ المطلوبة في مشروع التخرج</span>
             </div>
-            <ol className="space-y-3 text-sm text-slate-700 dark:text-slate-200">
+            <ol className="rounded-xl border border-slate-200/70 dark:border-slate-700 bg-slate-50/45 dark:bg-slate-900/35 divide-y divide-slate-200/60 dark:divide-slate-700 overflow-hidden">
               {curriculum.capstone_project.tasks.map((task, idx) => (
                 <li
                   key={idx}
-                  className="flex items-start gap-3 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800/80 rounded-xl p-3.5"
+                  className="flex items-start gap-3.5 px-5 py-3.5 text-[14.5px] text-slate-700 dark:text-slate-300"
                 >
-                  <span className="w-6 h-6 rounded-md bg-[#0C66E4]/15 dark:bg-[#0C66E4]/20 border border-[#0C66E4]/30 dark:border-[#0C66E4]/40 text-[#0C66E4] dark:text-[#60A5FA] font-mono text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                  <span className="w-6 h-6 rounded-md bg-[#0052CC]/10 dark:bg-[#579DFF]/15 text-[#0052CC] dark:text-[#79B8FF] font-mono text-[12px] font-semibold flex items-center justify-center shrink-0 mt-1 tabular-nums">
                     {idx + 1}
                   </span>
-                  <span className="leading-relaxed">
+                  <span className="leading-[1.85]">
                     <BilingualText
                       text={task}
-                      badgeClassName="font-mono text-xs px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800 text-[#0C66E4] dark:text-[#93C5FD] inline-block mx-0.5"
+                      badgeClassName="font-mono text-[12.5px] px-1.5 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70 text-[#0052CC] dark:text-[#79B8FF] inline-block mx-0.5"
                     />
                   </span>
                 </li>
               ))}
             </ol>
-          </div>
+          </section>
         )}
 
-        {/* 10. Prominent Simulator Call-to-Action (CTA) Card */}
-        {(isFinalSubLesson || isExerciseView || (isCapstone && capstoneMode === 'simulator')) && (
-          <div
+        {/* 8.5 Interactive Key Takeaways Card ("خلاصة الدرس") Directly Above CTA */}
+        {(() => {
+          const takeaways = isCapstone
+            ? (curriculum.capstone_project as { keyTakeaways?: string[] }).keyTakeaways
+            : activeLesson?.keyTakeaways;
+          if (!takeaways || takeaways.length === 0) return null;
+
+          return (
+            <InteractiveTakeawaysCard
+              lessonKey={lessonRenderKey}
+              items={takeaways}
+            />
+          );
+        })()}
+
+        {/* 9. ONE STRIKING FOCAL POINT: Sleek Modern Simulator / Next-Lesson Launch Card */}
+        {showSimulatorCta && (
+          <section
             data-testid="lesson-simulator-cta"
-            className="bg-gradient-to-br from-slate-900 via-[#101E38] to-slate-900 border-2 border-[#0C66E4]/60 rounded-2xl p-6 sm:p-8 shadow-xl space-y-5 text-white"
+            className="pt-2"
           >
-            {isIntroUnit1 ? (
-              /* Unit 1 Exploratory CTA Card */
-              <>
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="space-y-1.5">
-                    <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-400 uppercase tracking-wider">
-                      <Sparkles className="w-4 h-4 shrink-0" />
-                      <span>نهاية الوحدة 1: جولة استكشافية</span>
-                    </div>
-                    <h2 className="text-lg sm:text-xl font-bold text-white">
-                      هل أنت جاهز لاستكشاف واجهة Jira Cloud أو الانتقال للوحدة 2؟
-                    </h2>
-                  </div>
-                  <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-bold">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                    <span>لا تتطلب الوحدة 1 تمريناً إلزامياً</span>
-                  </span>
-                </div>
+            <div className="p-[1px] rounded-2xl bg-gradient-to-bl from-[#0052CC]/35 via-slate-200/90 to-slate-200/50 dark:from-[#579DFF]/55 dark:via-slate-700 dark:to-slate-700/80">
+              <div className="relative rounded-[15px] bg-white dark:bg-[#0F172A] overflow-hidden px-6 py-6 sm:px-7 sm:py-7">
+                {/* Tasteful Soft Radial Ambient Glow */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(0,82,204,0.08),transparent_62%)] dark:bg-[radial-gradient(ellipse_at_top_right,rgba(87,157,255,0.13),transparent_62%)]"
+                />
 
-                <p className="text-sm text-slate-200 leading-relaxed">
-                  الآن بعد أن أتممت دروس <strong className="text-white font-bold">الوحدة 1</strong> وتعرفت على موقع <span dir="ltr" className="font-mono text-[#93C5FD]">Jira Cloud</span> الرسمي وأقسام واجهته الخمسة، يمكنك فتح محاكي Jira لاستكشاف الواجهة بحرية أو الانتقال مباشرة إلى <strong className="text-white font-bold">الوحدة 2</strong> لإنشاء مشروعك الأول عملياً.
-                </p>
-
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <button
-                    type="button"
-                    onClick={handleLaunchWithOptionalSeed}
-                    className="inline-flex items-center gap-2.5 px-6 py-3 text-sm font-bold text-white bg-[#0C66E4] hover:bg-[#0055CC] rounded-xl transition-all shadow-lg cursor-pointer"
-                  >
-                    <Rocket className="w-4 h-4 shrink-0" />
-                    <span>الانتقال إلى محاكي Jira للتطبيق العملي</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setActiveModuleId('module-1')}
-                    className="inline-flex items-center gap-2 px-5 py-3 text-xs sm:text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-500 rounded-xl transition-all shadow-md cursor-pointer"
-                  >
-                    <span>الانتقال إلى الوحدة 2</span>
-                    <ArrowLeft className="w-4 h-4 shrink-0" />
-                  </button>
-                </div>
-              </>
-            ) : (
-              /* Units 2-11 & Capstone Practical Simulator CTA Card */
-              <>
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="space-y-1.5">
-                    <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#60A5FA] uppercase tracking-wider">
-                      <Sparkles className="w-4 h-4 shrink-0" />
-                      <span>
-                        {isCapstone
-                          ? 'التطبيق العملي لمشروع التخرج'
-                          : `التمرين العملي للوحدة ${currentModule?.order} في محاكي Jira Cloud`}
-                      </span>
-                    </div>
-                    <h2 className="text-lg sm:text-xl font-bold text-white">
-                      {isCapstone
-                        ? curriculum.capstone_project.title
-                        : currentModule?.exercise.title}
-                    </h2>
-                  </div>
-
-                  {allPassed && (
-                    <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-bold">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-                      <span>تم اجتياز التمرين بنجاح ({passedCount}/{totalCount})</span>
-                    </span>
-                  )}
-                </div>
-
-                {/* Exercise Instructions Summary */}
-                <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-4 space-y-3">
-                  <p className="text-sm text-slate-200 leading-relaxed font-medium">
-                    <BilingualText
-                      text={
-                        isCapstone
-                          ? curriculum.capstone_project.scenario
-                          : currentModule?.exercise.instructions || ''
-                      }
-                      badgeClassName="font-mono text-xs px-1.5 py-0.5 rounded bg-[#0C66E4]/25 text-[#93C5FD] font-semibold inline-block mx-0.5"
-                    />
-                  </p>
-
-                  {/* Quick Requirements Preview */}
-                  <div className="pt-3 border-t border-slate-800/80">
-                    <div className="text-xs font-bold text-slate-400 mb-2">
-                      معايير التحقق التلقائي ({passedCount}/{totalCount} مكتمل):
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {rules.map((r) => (
-                        <div
-                          key={r.key}
-                          className={`flex items-center gap-2 px-3 py-2 rounded-lg text-xs border ${
-                            r.passed
-                              ? 'bg-emerald-950/40 border-emerald-700/50 text-emerald-200'
-                              : 'bg-slate-900/80 border-slate-800 text-slate-300'
-                          }`}
-                        >
-                          <CheckCircle2
-                            className={`w-3.5 h-3.5 shrink-0 ${
-                              r.passed ? 'text-emerald-400' : 'text-slate-600'
-                            }`}
+                <div className="relative space-y-5">
+                  {isIntroLesson ? (
+                    /* Flagship Lesson #1 Smooth Progression CTA into Lesson #2 */
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+                      <div className="space-y-1.5 max-w-md">
+                        <p className="text-[12px] font-semibold text-[#0052CC] dark:text-[#579DFF]">
+                          بداية رائعة · الخطوة التالية في المسار
+                        </p>
+                        <h2 className="text-[18px] sm:text-[19px] font-bold tracking-tight text-slate-950 dark:text-white leading-snug">
+                          تعرّف على الركائز الثلاث لـ Jira في الدرس التالي
+                        </h2>
+                        <p className="text-[14px] text-slate-600 dark:text-slate-400 leading-[1.75]">
+                          <BilingualText
+                            text={
+                              activeLesson?.simulatorLink ||
+                              'انتقل الآن إلى الدرس 1.2 لاكتشاف عناصر العمل (Work Items) والمشاريع (Projects) واللوحات (Boards).'
+                            }
                           />
-                          <span className="truncate">{r.label}</span>
-                        </div>
-                      ))}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                        {nextStep && (
+                          <button
+                            type="button"
+                            data-testid="intro-start-next-lesson-cta"
+                            onClick={handleNextSubLesson}
+                            className="group inline-flex items-center justify-center gap-2.5 px-5 py-2.5 text-[13.5px] font-semibold text-white bg-[#0052CC] hover:bg-[#0747A6] rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0052CC]/50 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0F172A] transition-colors duration-150 whitespace-nowrap cursor-pointer"
+                          >
+                            <span>ابدأ الدرس الثاني ({nextStep.lessonNumber})</span>
+                            <ArrowLeft className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover:-translate-x-1 motion-reduce:transition-none" strokeWidth={2} />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={handleLaunchWithOptionalSeed}
+                          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 text-[13px] font-semibold text-slate-700 dark:text-slate-200 bg-slate-100/85 dark:bg-slate-800/85 hover:bg-slate-200/85 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-600 dark:hover:border-slate-500 rounded-xl transition-colors duration-150 whitespace-nowrap cursor-pointer"
+                        >
+                          <span>معاينة المحاكي</span>
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                </div>
+                  ) : !showDetailedExerciseCta ? (
+                    /* Streamlined Focal Simulator Launch Card for Conceptual Sub-Lessons */
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+                      <div className="space-y-1.5 max-w-md">
+                        <p className="text-[12px] font-semibold text-[#0052CC] dark:text-[#579DFF]">
+                          التطبيق العملي الفوري
+                        </p>
+                        <h2 className="text-[18px] sm:text-[19px] font-bold tracking-tight text-slate-950 dark:text-white leading-snug">
+                          جرّب المفهوم مباشرة داخل محاكي Jira
+                        </h2>
+                        <p className="text-[14px] text-slate-600 dark:text-slate-400 leading-[1.75]">
+                          <BilingualText
+                            text={
+                              activeLesson?.simulatorLink ||
+                              'طبّق ما تعلمته الآن في بيئة تحاكي Jira Cloud الحقيقية لترسيخ المهارة عملياً.'
+                            }
+                          />
+                        </p>
+                      </div>
 
-                {/* Action Buttons Row */}
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                  <div className="flex flex-wrap items-center gap-3">
-                    {/* Primary CTA Button: Launch Jira Simulator */}
-                    <button
-                      type="button"
-                      onClick={handleLaunchWithOptionalSeed}
-                      className="inline-flex items-center gap-2.5 px-6 py-3 text-sm font-bold text-white bg-[#0C66E4] hover:bg-[#0055CC] rounded-xl transition-all shadow-lg cursor-pointer"
-                    >
-                      <Rocket className="w-4 h-4 shrink-0" />
-                      <span>الانتقال إلى محاكي Jira للتطبيق العملي</span>
-                    </button>
-
-                    {/* Optional Prerequisite Data Seed Button */}
-                    {canPreparePrerequisites && needsPrerequisiteBanner && (
                       <button
                         type="button"
-                        onClick={() => {
-                          prepareModulePrerequisites(state.activeModuleId);
-                          if (onLaunchSimulator) {
-                            onLaunchSimulator();
-                          }
-                        }}
-                        className="inline-flex items-center gap-2 px-4 py-3 text-xs font-bold text-[#93C5FD] bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl transition-colors cursor-pointer"
+                        onClick={handleLaunchWithOptionalSeed}
+                        className="group inline-flex items-center justify-center gap-2.5 px-5 py-2.5 text-[13.5px] font-semibold text-white bg-[#0052CC] hover:bg-[#0747A6] dark:bg-[#0052CC] dark:hover:bg-[#0C66E4] rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0052CC]/50 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0F172A] transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer"
                       >
-                        <PlayCircle className="w-4 h-4 shrink-0" />
-                        <span>تجهيز بيانات الوحدة وفتح المحاكي</span>
+                        <span>الانتقال إلى محاكي Jira</span>
+                        <ArrowLeft className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover:-translate-x-1 motion-reduce:transition-none" strokeWidth={2} />
                       </button>
-                    )}
-                  </div>
+                    </div>
+                  ) : isFoundationalModule ? (
+                    /* Tier 1 Foundational Exploratory Simulator Launch Card (Modules 1 & 2) */
+                    <>
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-[12px] font-semibold text-[#0052CC] dark:text-[#579DFF]">
+                            نهاية الوحدة {currentModule?.order} · تطبيق عملي تأسيسي
+                          </p>
+                          <span className="text-[12px] font-medium text-emerald-600 dark:text-emerald-400">
+                            تدريب حر داخل المحاكي
+                          </span>
+                        </div>
+                        <h2 className="text-[19px] sm:text-[20px] font-bold tracking-tight text-slate-950 dark:text-white leading-snug">
+                          {currentModule?.exercise.title}
+                        </h2>
+                        <p className="text-[14.5px] text-slate-600 dark:text-slate-300 leading-[1.85]">
+                          <BilingualText
+                            text={
+                              activeLesson?.simulatorLink ||
+                              currentModule?.exercise.instructions ||
+                              ''
+                            }
+                            badgeClassName="font-mono text-[12.5px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[#0052CC] dark:text-[#79B8FF] font-medium inline-block mx-0.5"
+                          />
+                        </p>
+                      </div>
 
-                  {/* If Completed: Next Unit Button */}
-                  {allPassed && nextModuleId && (
-                    <button
-                      type="button"
-                      onClick={() => setActiveModuleId(nextModuleId)}
-                      className="inline-flex items-center gap-2 px-5 py-3 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-500 rounded-xl transition-colors shadow-md cursor-pointer"
-                    >
-                      <span>الانتقال للوحدة التالية</span>
-                      <ArrowLeft className="w-4 h-4" />
-                    </button>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={handleLaunchWithOptionalSeed}
+                          className="group inline-flex items-center gap-2.5 px-5 py-2.5 text-[13.5px] font-semibold text-white bg-[#0052CC] hover:bg-[#0747A6] rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0052CC]/50 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0F172A] transition-colors duration-150 whitespace-nowrap cursor-pointer"
+                        >
+                          <span>الانتقال إلى محاكي Jira</span>
+                          <ArrowLeft className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover:-translate-x-1" strokeWidth={2} />
+                        </button>
+
+                        {nextModuleId && (
+                          <button
+                            type="button"
+                            onClick={() => setActiveModuleId(nextModuleId)}
+                            className="group inline-flex items-center gap-2 px-4 py-2.5 text-[13px] font-semibold text-slate-700 dark:text-slate-200 bg-slate-100/80 dark:bg-slate-800/80 hover:bg-slate-200/80 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-600 dark:hover:border-slate-500 rounded-xl transition-colors duration-150 whitespace-nowrap cursor-pointer"
+                          >
+                            <span>
+                              {nextModule
+                                ? `الانتقال إلى الوحدة ${nextModule.order}`
+                                : 'الوحدة التالية'}
+                            </span>
+                            <ArrowLeft className="w-3.5 h-3.5 shrink-0 transition-transform duration-150 group-hover:-translate-x-1" strokeWidth={1.8} />
+                          </button>
+                        )}
+                      </div>
+                    </>
+                  ) : (
+                    /* Units 2-11 & Capstone Practical Simulator Launch Card */
+                    <>
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-[12px] font-semibold text-[#0052CC] dark:text-[#579DFF]">
+                            {isCapstone
+                              ? 'التطبيق العملي لمشروع التخرج'
+                              : `التمرين العملي للوحدة ${currentModule?.order}`}
+                          </p>
+                          {allPassed && (
+                            <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-emerald-600 dark:text-emerald-400">
+                              <CheckCircle2 className="w-3.5 h-3.5" strokeWidth={1.8} />
+                              <span>تم اجتياز التمرين ({passedCount}/{totalCount})</span>
+                            </span>
+                          )}
+                        </div>
+                        <h2 className="text-[19px] sm:text-[20px] font-bold tracking-tight text-slate-950 dark:text-white leading-snug">
+                          {isCapstone
+                            ? curriculum.capstone_project.title
+                            : currentModule?.exercise.title}
+                        </h2>
+                        <p className="text-[14.5px] text-slate-600 dark:text-slate-300 leading-[1.85]">
+                          <BilingualText
+                            text={
+                              isCapstone
+                                ? curriculum.capstone_project.scenario
+                                : currentModule?.exercise.instructions || ''
+                            }
+                            badgeClassName="font-mono text-[12.5px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[#0052CC] dark:text-[#79B8FF] font-medium inline-block mx-0.5"
+                          />
+                        </p>
+                      </div>
+
+                      {/* Quiet Requirements Preview */}
+                      <div className="pt-4 border-t border-slate-200/70 dark:border-slate-700 space-y-2.5">
+                        <div className="flex items-center justify-between text-[12px] text-slate-500 dark:text-slate-400">
+                          <span className="font-medium">معايير التحقق التلقائي</span>
+                          <span dir="ltr" className="font-mono tabular-nums">
+                            {passedCount}/{totalCount}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {rules.map((r) => (
+                            <div
+                              key={r.key}
+                              className={`flex items-center gap-2 px-3 py-2 rounded-lg text-[12.5px] border transition-colors duration-150 ${
+                                r.passed
+                                  ? 'bg-emerald-500/[0.06] dark:bg-emerald-500/[0.1] border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
+                                  : 'bg-slate-50/70 dark:bg-slate-900/60 border-slate-200/70 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                              }`}
+                            >
+                              <CheckCircle2
+                                className={`w-3.5 h-3.5 shrink-0 ${
+                                  r.passed
+                                    ? 'text-emerald-600 dark:text-emerald-400'
+                                    : 'text-slate-300 dark:text-slate-600'
+                                }`}
+                                strokeWidth={1.8}
+                              />
+                              <span className="truncate">{r.label}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Action Buttons Row */}
+                      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <button
+                            type="button"
+                            onClick={handleLaunchWithOptionalSeed}
+                            className="group inline-flex items-center gap-2.5 px-5 py-2.5 text-[13.5px] font-semibold text-white bg-[#0052CC] hover:bg-[#0747A6] rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0052CC]/50 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0F172A] transition-colors duration-150 whitespace-nowrap cursor-pointer"
+                          >
+                            <span>الانتقال إلى محاكي Jira</span>
+                            <ArrowLeft className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover:-translate-x-1" strokeWidth={2} />
+                          </button>
+
+                          {canPreparePrerequisites && needsPrerequisiteBanner && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                prepareModulePrerequisites(state.activeModuleId);
+                                if (onLaunchSimulator) {
+                                  onLaunchSimulator();
+                                }
+                              }}
+                              className="inline-flex items-center gap-2 px-4 py-2.5 text-[12.5px] font-medium text-slate-700 dark:text-slate-200 bg-slate-100/80 dark:bg-slate-800/80 hover:bg-slate-200/80 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-600 dark:hover:border-slate-500 rounded-xl transition-colors duration-150 whitespace-nowrap cursor-pointer"
+                            >
+                              <PlayCircle className="w-4 h-4 text-[#0052CC] dark:text-[#579DFF] shrink-0" strokeWidth={1.7} />
+                              <span>تجهيز بيانات الوحدة وفتح المحاكي</span>
+                            </button>
+                          )}
+                        </div>
+
+                        {allPassed && nextModuleId && (
+                          <button
+                            type="button"
+                            onClick={() => setActiveModuleId(nextModuleId)}
+                            className="group inline-flex items-center gap-2 px-4 py-2.5 text-[13px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/15 border border-emerald-500/30 rounded-xl transition-colors duration-150 whitespace-nowrap cursor-pointer"
+                          >
+                            <span>الوحدة التالية</span>
+                            <ArrowLeft className="w-3.5 h-3.5 transition-transform duration-150 group-hover:-translate-x-1" strokeWidth={1.8} />
+                          </button>
+                        )}
+                      </div>
+                    </>
                   )}
                 </div>
-              </>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* 10. Clean Manual Completion Toggle & Balanced Prev/Next Navigation */}
+        <footer
+          data-testid="sublesson-navigation-bar"
+          className="pt-6 border-t border-slate-200/70 dark:border-slate-700 space-y-5"
+        >
+          {/* Manual Lesson Completion Toggle */}
+          {!isCapstone && activeLesson && !isExerciseView && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/70 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/40 px-4 py-3.5">
+              <p className="text-[13.5px] text-slate-600 dark:text-slate-300">
+                {isCurrentLessonCompleted
+                  ? 'تم تسجيل هذا الدرس كمكتمل في تقدمك.'
+                  : 'هل استوعبت فكرة هذا الدرس؟ حدّده كمكتمل لتحديث تقدمك.'}
+              </p>
+
+              <button
+                type="button"
+                data-testid="toggle-lesson-complete-btn"
+                aria-pressed={isCurrentLessonCompleted}
+                onClick={() => toggleLessonCompleted(activeLesson.id)}
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0052CC]/40 cursor-pointer whitespace-nowrap shrink-0 ${
+                  isCurrentLessonCompleted
+                    ? 'bg-emerald-500/10 dark:bg-emerald-500/15 hover:bg-emerald-500/15 dark:hover:bg-emerald-500/20 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200/90 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-500'
+                }`}
+              >
+                {isCurrentLessonCompleted ? (
+                  <>
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" strokeWidth={1.8} />
+                    <span>مكتمل</span>
+                  </>
+                ) : (
+                  <>
+                    <Circle className="w-4 h-4 text-slate-400 shrink-0" strokeWidth={1.6} />
+                    <span>تحديد الدرس كمكتمل</span>
+                  </>
+                )}
+              </button>
+            </div>
+          )}
+
+          {/* Balanced Previous / Next Lesson Controls (Synced to Unified Curriculum Sequence) */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              data-testid="prev-lesson-btn"
+              onClick={handlePrevSubLesson}
+              disabled={!canGoPrev}
+              className={`group inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-[13px] font-medium border transition-colors duration-150 whitespace-nowrap ${
+                canGoPrev
+                  ? 'bg-white dark:bg-slate-900/60 hover:bg-slate-50 dark:hover:bg-slate-800/70 text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-slate-600 dark:hover:border-slate-500 cursor-pointer'
+                  : 'bg-transparent text-slate-400 dark:text-slate-600 border-slate-200/70 dark:border-slate-700/70 cursor-not-allowed'
+              }`}
+            >
+              <ArrowRight
+                className={`w-4 h-4 shrink-0 transition-transform duration-150 ${
+                  canGoPrev ? 'group-hover:translate-x-0.5' : ''
+                }`}
+                strokeWidth={1.7}
+              />
+              <span>
+                {prevStep?.kind === 'exercise' && prevStep.moduleId !== state.activeModuleId
+                  ? `السابق (تمرين الوحدة ${prevStep.moduleOrder})`
+                  : prevStep?.kind === 'lesson' && prevStep.lessonNumber
+                  ? `الدرس السابق (${prevStep.lessonNumber})`
+                  : 'الدرس السابق'}
+              </span>
+            </button>
+
+            <div className="text-[12px] font-mono text-slate-400 dark:text-slate-500 tabular-nums">
+              {isCapstone
+                ? 'المشروع الختامي · Capstone'
+                : isExerciseView
+                ? `الوحدة ${currentModule?.order} · التمرين العملي`
+                : `${activeLesson?.number} (${activeLessonIndex + 1} / ${lessons.length})`}
+            </div>
+
+            {nextStep ? (
+              <button
+                type="button"
+                data-testid="next-lesson-btn"
+                onClick={handleNextSubLesson}
+                className="group inline-flex items-center gap-2 px-4 py-2 rounded-lg text-[13px] font-semibold bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-950 transition-colors duration-150 whitespace-nowrap cursor-pointer"
+              >
+                <span>
+                  {nextStep.kind === 'capstone'
+                    ? 'المشروع الختامي'
+                    : nextStep.kind === 'exercise'
+                    ? 'التمرين العملي للوحدة'
+                    : nextStep.moduleId !== state.activeModuleId
+                    ? `الوحدة التالية (${nextStep.lessonNumber})`
+                    : `الدرس التالي (${nextStep.lessonNumber})`}
+                </span>
+                <ArrowLeft className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover:-translate-x-0.5" strokeWidth={1.8} />
+              </button>
+            ) : (
+              <span className="text-[12px] font-medium text-emerald-600 dark:text-emerald-400">
+                نهاية المسار التعليمي
+              </span>
             )}
           </div>
-        )}
-      </div>
+        </footer>
+      </article>
+      </BilingualTooltipProvider>
     </section>
   );
 };

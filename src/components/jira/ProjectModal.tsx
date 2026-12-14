@@ -59,21 +59,22 @@ export const ProjectModal: React.FC = () => {
   return (
     <div
       dir="ltr"
-      className="fixed inset-0 z-50 bg-[#091E42]/60 flex items-center justify-center p-4 text-left font-['Inter',-apple-system,BlinkMacSystemFont,'Segoe_UI',Roboto,sans-serif]"
+      data-jira-modal="true"
+      className="fixed inset-0 z-50 bg-[#091E42]/60 dark:bg-black/70 flex items-center justify-center p-4 text-left font-['Inter',-apple-system,BlinkMacSystemFont,'Segoe_UI',Roboto,sans-serif]"
     >
-      <div className="bg-white border border-[#DFE1E6] rounded-[4px] shadow-xl w-full max-w-lg overflow-hidden">
+      <div className="bg-white dark:bg-[#22272B] border border-[#DFE1E6] dark:border-slate-500 rounded-[4px] shadow-xl w-full max-w-lg overflow-hidden">
         {/* Modal Header */}
-        <div className="px-5 py-4 border-b border-[#DFE1E6] flex items-center justify-between">
+        <div className="px-5 py-4 border-b border-[#DFE1E6] dark:border-slate-600 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <FolderKanban className="w-5 h-5 text-[#0C66E4]" />
-            <h2 className="text-base font-bold text-[#172B4D]">
+            <FolderKanban className="w-5 h-5 text-[#0C66E4] dark:text-[#579DFF]" />
+            <h2 className="text-base font-bold text-[#172B4D] dark:text-[#DEE4EA]">
               Create project
             </h2>
           </div>
           <button
             type="button"
             onClick={() => setProjectModalOpen(false)}
-            className="p-1 text-[#44546F] hover:text-[#172B4D] rounded-[4px] hover:bg-[#F1F2F4] cursor-pointer"
+            className="p-1 text-[#44546F] dark:text-[#9FADBC] hover:text-[#172B4D] dark:hover:text-[#DEE4EA] rounded-[4px] hover:bg-[#F1F2F4] dark:hover:bg-[#2C333A] cursor-pointer"
             aria-label="Close"
           >
             <X className="w-4 h-4" />
@@ -83,27 +84,27 @@ export const ProjectModal: React.FC = () => {
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           {error && (
-            <div className="p-2.5 rounded-[4px] bg-[#FFECEB] border border-[#C9372C]/30 text-[#C9372C] text-xs font-semibold">
+            <div className="p-2.5 rounded-[4px] bg-[#FFECEB] dark:bg-[#42221F] border border-[#C9372C]/30 dark:border-[#F87168]/40 text-[#C9372C] dark:text-[#F87168] text-xs font-semibold">
               {error}
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-bold text-[#44546F] mb-1">
-              Project name <span className="text-[#C9372C]">*</span>
+            <label className="block text-xs font-bold text-[#44546F] dark:text-[#9FADBC] mb-1">
+              Project name <span className="text-[#C9372C] dark:text-[#F87168]">*</span>
             </label>
             <input
               type="text"
               value={name}
               onChange={(e) => handleNameChange(e.target.value)}
               placeholder="e.g., Store App or تطبيق المتجر"
-              className="w-full px-3 py-2 text-sm bg-[#F7F8F9] border border-[#DFE1E6] rounded-[4px] text-[#172B4D] focus:outline-none focus:bg-white focus:border-[#0C66E4]"
+              className="w-full px-3 py-2 text-sm bg-[#F7F8F9] dark:bg-[#1D2125] border border-[#DFE1E6] dark:border-[#738496] rounded-[4px] text-[#172B4D] dark:text-[#DEE4EA] placeholder:text-[#626F86] dark:placeholder:text-[#8C9BAB] focus:outline-none focus:bg-white dark:focus:bg-[#22272B] focus:border-[#0C66E4] dark:focus:border-[#85B8FF]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-[#44546F] mb-1">
-              Project key <span className="text-[#C9372C]">*</span>
+            <label className="block text-xs font-bold text-[#44546F] dark:text-[#9FADBC] mb-1">
+              Project key <span className="text-[#C9372C] dark:text-[#F87168]">*</span>
             </label>
             <input
               type="text"
@@ -113,17 +114,17 @@ export const ProjectModal: React.FC = () => {
               }
               placeholder="SHOP"
               maxLength={8}
-              className="w-40 px-3 py-2 text-sm font-mono font-bold uppercase bg-[#F7F8F9] border border-[#DFE1E6] rounded-[4px] text-[#172B4D] focus:outline-none focus:bg-white focus:border-[#0C66E4]"
+              className="w-40 px-3 py-2 text-sm font-mono font-bold uppercase bg-[#F7F8F9] dark:bg-[#1D2125] border border-[#DFE1E6] dark:border-[#738496] rounded-[4px] text-[#172B4D] dark:text-[#DEE4EA] placeholder:text-[#626F86] dark:placeholder:text-[#8C9BAB] focus:outline-none focus:bg-white dark:focus:bg-[#22272B] focus:border-[#0C66E4] dark:focus:border-[#85B8FF]"
             />
-            <p className="text-[11px] text-[#626F86] mt-1">
+            <p className="text-[11px] text-[#626F86] dark:text-[#9FADBC] mt-1">
               Used as the prefix for all issue keys in this project (e.g.,{' '}
-              <span className="font-mono font-bold">SHOP-1</span>).
+              <span className="font-mono font-bold text-[#172B4D] dark:text-[#DEE4EA]">SHOP-1</span>).
             </p>
           </div>
 
           {/* Template Selection */}
           <div>
-            <label className="block text-xs font-bold text-[#44546F] mb-1.5">
+            <label className="block text-xs font-bold text-[#44546F] dark:text-[#9FADBC] mb-1.5">
               Project template
             </label>
             <div className="grid grid-cols-2 gap-2.5">
@@ -139,8 +140,8 @@ export const ProjectModal: React.FC = () => {
                   onClick={() => setTemplate(tpl.id)}
                   className={`p-3 rounded-[4px] border text-left transition-all cursor-pointer ${
                     template === tpl.id
-                      ? 'border-[#0C66E4] bg-[#E9F2FF] text-[#0C66E4]'
-                      : 'border-[#DFE1E6] bg-white text-[#172B4D] hover:bg-[#F7F8F9]'
+                      ? 'border-[#0C66E4] dark:border-[#579DFF] bg-[#E9F2FF] dark:bg-[#1C2B41] text-[#0C66E4] dark:text-[#579DFF]'
+                      : 'border-[#DFE1E6] dark:border-slate-600 bg-white dark:bg-[#1D2125] text-[#172B4D] dark:text-[#DEE4EA] hover:bg-[#F7F8F9] dark:hover:bg-[#282E33]'
                   }`}
                 >
                   <div className="flex items-center justify-between mb-1">
@@ -149,7 +150,7 @@ export const ProjectModal: React.FC = () => {
                     </span>
                     <Layers className="w-3.5 h-3.5" />
                   </div>
-                  <p className="text-[11px] text-[#44546F] leading-snug">
+                  <p className="text-[11px] text-[#44546F] dark:text-[#9FADBC] leading-snug">
                     {tpl.id === 'scrum'
                       ? 'Plan and deliver work in iterative Sprints with a Backlog.'
                       : 'Visualize workflow continuously and limit work in progress.'}
@@ -161,7 +162,7 @@ export const ProjectModal: React.FC = () => {
 
           {/* Management Type Selection */}
           <div>
-            <label className="block text-xs font-bold text-[#44546F] mb-1.5">
+            <label className="block text-xs font-bold text-[#44546F] dark:text-[#9FADBC] mb-1.5">
               Project type
             </label>
             <div className="grid grid-cols-2 gap-2.5">
@@ -177,14 +178,14 @@ export const ProjectModal: React.FC = () => {
                   onClick={() => setManagementType(pt.id)}
                   className={`p-2.5 rounded-[4px] border text-left transition-all cursor-pointer ${
                     managementType === pt.id
-                      ? 'border-[#0C66E4] bg-[#E9F2FF] text-[#0C66E4]'
-                      : 'border-[#DFE1E6] bg-white text-[#172B4D] hover:bg-[#F7F8F9]'
+                      ? 'border-[#0C66E4] dark:border-[#579DFF] bg-[#E9F2FF] dark:bg-[#1C2B41] text-[#0C66E4] dark:text-[#579DFF]'
+                      : 'border-[#DFE1E6] dark:border-slate-600 bg-white dark:bg-[#1D2125] text-[#172B4D] dark:text-[#DEE4EA] hover:bg-[#F7F8F9] dark:hover:bg-[#282E33]'
                   }`}
                 >
                   <div className="font-mono font-bold text-xs">
                     {pt.label}
                   </div>
-                  <p className="text-[11px] text-[#44546F] mt-0.5">
+                  <p className="text-[11px] text-[#44546F] dark:text-[#9FADBC] mt-0.5">
                     {pt.id === 'team-managed'
                       ? 'Set up and maintained autonomously by your team'
                       : 'Standardized configuration managed by Jira admins'}
@@ -195,17 +196,17 @@ export const ProjectModal: React.FC = () => {
           </div>
 
           {/* Footer Buttons */}
-          <div className="pt-3 border-t border-[#DFE1E6] flex items-center justify-end gap-2">
+          <div className="pt-3 border-t border-[#DFE1E6] dark:border-slate-600 flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={() => setProjectModalOpen(false)}
-              className="px-3.5 py-1.5 text-xs font-semibold text-[#44546F] hover:text-[#172B4D] hover:bg-[#F1F2F4] rounded-[4px] cursor-pointer"
+              className="px-3.5 py-1.5 text-xs font-semibold text-[#44546F] dark:text-[#9FADBC] hover:text-[#172B4D] dark:hover:text-[#DEE4EA] hover:bg-[#F1F2F4] dark:hover:bg-[#2C333A] rounded-[4px] cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-4 py-1.5 text-xs font-semibold text-white bg-[#0C66E4] hover:bg-[#0055CC] rounded-[4px] transition-colors cursor-pointer"
+              className="px-4 py-1.5 text-xs font-semibold text-white dark:text-[#1D2125] bg-[#0C66E4] dark:bg-[#579DFF] hover:bg-[#0055CC] dark:hover:bg-[#85B8FF] rounded-[4px] transition-colors cursor-pointer"
             >
               Create project
             </button>
