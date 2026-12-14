@@ -14,6 +14,7 @@ import {
 import { useJiraState } from '../../context/JiraStateContext';
 import { calculateOverallCourseProgress } from '../../utils/progress';
 import { ResetActionType } from '../common/SmartResetModal';
+import { JiraLabLogo } from '../common/JiraLabLogo';
 
 interface TopHeaderProps {
   activeMode?: 'lesson' | 'glossary' | 'simulator';
@@ -99,12 +100,8 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           }}
           className="inline-flex items-center gap-2.5 text-[14.5px] font-semibold tracking-tight text-[#0F172A] dark:text-[#F8FAFC] hover:text-[#0052CC] dark:hover:text-[#79B8FF] transition-colors duration-150 whitespace-nowrap shrink-0"
         >
-          <span className="w-6 h-6 rounded-md bg-[#0052CC] text-white flex items-center justify-center shrink-0">
-            <svg viewBox="0 0 24 24" fill="currentColor" className="w-3.5 h-3.5">
-              <path d="M11.53 2c0 2.4 1.97 4.35 4.35 4.35h1.78v1.7c0 2.4 1.94 4.34 4.34 4.35V2.84a.84.84 0 0 0-.84-.84H11.53ZM6.77 6.8a4.36 4.36 0 0 0 4.34 4.34h1.8v1.72a4.36 4.36 0 0 0 4.34 4.34V7.63a.84.84 0 0 0-.83-.83H6.77ZM2 11.6c0 2.4 1.95 4.34 4.35 4.35h1.78v1.72c.01 2.39 1.95 4.34 4.34 4.34v-9.57a.84.84 0 0 0-.84-.84H2Z" />
-            </svg>
-          </span>
-          <span dir="ltr" className="font-latin font-bold tracking-tight">Jira Lab</span>
+          <JiraLabLogo size={30} className="shadow-xs rounded-[8px]" />
+          <span dir="ltr" className="font-latin font-bold tracking-tight text-[15px]">Jira Lab</span>
         </a>
       </div>
 

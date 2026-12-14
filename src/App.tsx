@@ -39,9 +39,14 @@ import { TopHeader } from './components/layout/TopHeader';
 import { CurriculumSidebar } from './components/layout/CurriculumSidebar';
 import { LessonPanel } from './components/exercises/LessonPanel';
 import { ExerciseValidator } from './components/exercises/ExerciseValidator';
+import { ExerciseCelebrationOverlay } from './components/exercises/ExerciseCelebrationOverlay';
 import { BilingualText } from './components/common/BilingualText';
 import { GlossaryPage } from './components/glossary/GlossaryPage';
 import { SmartResetModal, ResetActionType } from './components/common/SmartResetModal';
+import {
+  isEditableShortcutTarget,
+  resolveSimulatorShortcutAction,
+} from './utils/polishHelpers';
 import { BacklogView } from './components/jira/BacklogView';
 import { ActiveSprintBoard } from './components/jira/ActiveSprintBoard';
 import { ProjectSummaryView } from './components/jira/ProjectSummaryView';
@@ -110,9 +115,12 @@ const JiraSimulatorWorkspace: React.FC = () => {
     setActiveModuleId,
     setActiveView,
     setActiveJqlQuery,
+    isProjectModalOpen,
     setProjectModalOpen,
+    isCreateIssueModalOpen,
     openCreateIssueModal,
     closeCreateIssueModal,
+    selectedIssueId,
     setSelectedIssueId,
     prepareModulePrerequisites,
     resetCurrentExercise,
@@ -226,20 +234,35 @@ const JiraSimulatorWorkspace: React.FC = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Authentic Jira Keyboard Shortcuts inside Simulator View ('c', '/', 'Escape')
+  // Authentic Jira Keyboard Shortcuts inside Simulator View ('c'/'C', '/', 'Escape')
   useEffect(() => {
     if (viewMode !== 'simulator') return;
 
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      const isEditable =
-        !!target &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable);
+      const isEditable = isEditableShortcutTarget(target);
+      const hasBlockingModalOpen =
+        isCreateIssueModalOpen ||
+        isProjectModalOpen ||
+        Boolean(selectedIssueId) ||
+        isSettingsModalOpen ||
+        isAllSpacesModalOpen ||
+        Boolean(activeSpaceModal) ||
+        Boolean(resetModalMode) ||
+        Boolean(document.querySelector('[aria-modal="true"]'));
 
-      if (e.key === 'Escape') {
+      const action = resolveSimulatorShortcutAction({
+        key: e.key,
+        ctrlKey: e.ctrlKey,
+        metaKey: e.metaKey,
+        altKey: e.altKey,
+        repeat: e.repeat,
+        isSimulatorView: viewMode === 'simulator',
+        hasBlockingModalOpen,
+        isEditableTarget: isEditable,
+      });
+
+      if (action === 'escape') {
         if (isEditable && target?.closest('[data-jira-modal="true"]')) {
           return;
         }
@@ -250,6 +273,7 @@ const JiraSimulatorWorkspace: React.FC = () => {
         setIsShortcutsPopoverOpen(false);
         setIsSimResetMenuOpen(false);
         setIsAllSpacesModalOpen(false);
+        setActiveSpaceModal(null);
         setIsTopProjectsMenuOpen(false);
         setIsNotificationsOpen(false);
         setIsTopHelpOpen(false);
@@ -265,11 +289,7 @@ const JiraSimulatorWorkspace: React.FC = () => {
         return;
       }
 
-      if (isEditable || e.ctrlKey || e.metaKey || e.altKey) {
-        return;
-      }
-
-      if (e.key === 'c' || e.key === 'C') {
+      if (action === 'create') {
         e.preventDefault();
         if (!activeProject) {
           setProjectModalOpen(true);
@@ -279,11 +299,10 @@ const JiraSimulatorWorkspace: React.FC = () => {
         return;
       }
 
-      if (e.key === '/') {
+      if (action === 'search') {
         e.preventDefault();
         globalSearchInputRef.current?.focus();
         globalSearchInputRef.current?.select();
-        return;
       }
     };
 
@@ -292,6 +311,13 @@ const JiraSimulatorWorkspace: React.FC = () => {
   }, [
     viewMode,
     activeProject,
+    isCreateIssueModalOpen,
+    isProjectModalOpen,
+    selectedIssueId,
+    isSettingsModalOpen,
+    isAllSpacesModalOpen,
+    activeSpaceModal,
+    resetModalMode,
     openCreateIssueModal,
     closeCreateIssueModal,
     setProjectModalOpen,
@@ -1443,6 +1469,7 @@ const JiraSimulatorWorkspace: React.FC = () => {
       <CreateIssueModal />
       <IssueDetailModal />
       <JiraToast />
+      <ExerciseCelebrationOverlay />
     </div>
   );
 };

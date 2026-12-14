@@ -18,6 +18,7 @@ import {
   countGlossaryTermsByCategory,
   filterGlossaryTerms,
 } from '../../utils/glossaryFilter';
+import { EducationalFooter } from '../layout/EducationalFooter';
 
 interface GlossaryPageProps {
   initialSearchTerm?: string;
@@ -352,6 +353,7 @@ export const GlossaryPage: React.FC<GlossaryPageProps> = ({
           )}
         </section>
       </div>
+      <EducationalFooter />
     </main>
   );
 };

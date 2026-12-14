@@ -19,7 +19,7 @@ import {
   BilingualTooltipProvider,
 } from '../common/BilingualText';
 import { LessonDiagrams } from '../lessons/LessonDiagrams.jsx';
-import { IntroInteractiveWidgets } from '../lessons/IntroInteractiveWidgets';
+import { LessonOneWhatIsJira } from '../lessons/LessonOneWhatIsJira';
 import {
   InteractiveTakeawaysCard,
   InteractiveComparisonBlock,
@@ -27,6 +27,7 @@ import {
 } from '../lessons/LessonInteractiveBlocks';
 import { CapstoneRealWorldGuide } from './CapstoneRealWorldGuide';
 import { getAdjacentCurriculumSteps } from '../../utils/navigation';
+import { EducationalFooter } from '../layout/EducationalFooter';
 
 interface RealWorldScenario {
   title: string;
@@ -431,8 +432,10 @@ export const LessonPanel: React.FC<LessonPanelProps> = ({
           )}
         </header>
 
-        {/* 2. Flagship Interactive Opening Lesson Widgets (Lesson #1 Only) */}
-        {isIntroLesson && <IntroInteractiveWidgets />}
+        {/* 2. Flagship Interactive Opening Lesson (Lesson #1 Only: 5 Educational Pillars) */}
+        {isIntroLesson && (
+          <LessonOneWhatIsJira onLaunchSimulator={handleLaunchWithOptionalSeed} />
+        )}
 
         {isCapstone && (
           <div className="space-y-6">
@@ -606,7 +609,7 @@ export const LessonPanel: React.FC<LessonPanelProps> = ({
         )}
 
         {/* 4. Editorial Deep Explanation Prose (Airy, Unboxed, Stripe/Linear Docs Style) */}
-        {activeLesson && activeLesson.explanation && (
+        {!isIntroLesson && activeLesson && activeLesson.explanation && (
           <section className="space-y-4">
             <h2 className="text-[17px] font-semibold tracking-tight text-slate-900 dark:text-white">
               الشرح المفصل والمفاهيم الأساسية
@@ -632,7 +635,8 @@ export const LessonPanel: React.FC<LessonPanelProps> = ({
         )}
 
         {/* 5. Practical Step-by-Step Guide (Clean Single-Surface Hairline List) */}
-        {activeLesson &&
+        {!isIntroLesson &&
+          activeLesson &&
           activeLesson.practical_steps &&
           activeLesson.practical_steps.length > 0 && (
             <section className="space-y-4 pt-2">
@@ -667,7 +671,7 @@ export const LessonPanel: React.FC<LessonPanelProps> = ({
           )}
 
         {/* 6. Real-World Scenario Callout (Collapsible Editorial Callout) */}
-        {activeLesson && activeLesson.real_world_scenario && (
+        {!isIntroLesson && activeLesson && activeLesson.real_world_scenario && (
           <CollapsibleInsightCard
             lessonKey={lessonRenderKey}
             tone="emerald"
@@ -682,7 +686,7 @@ export const LessonPanel: React.FC<LessonPanelProps> = ({
         )}
 
         {/* 7. Interactive Comparison Block (Table View + Interactive Card Explorer) */}
-        {activeLesson && activeLesson.comparison_table && (
+        {!isIntroLesson && activeLesson && activeLesson.comparison_table && (
           <InteractiveComparisonBlock
             lessonKey={lessonRenderKey}
             title={activeLesson.comparison_table.title}
@@ -692,7 +696,8 @@ export const LessonPanel: React.FC<LessonPanelProps> = ({
         )}
 
         {/* 8. Collapsible Common Mistakes & Pro Tips Callouts */}
-        {activeLesson &&
+        {!isIntroLesson &&
+          activeLesson &&
           ((activeLesson.common_mistakes &&
             activeLesson.common_mistakes.length > 0) ||
             (activeLesson.pro_tips && activeLesson.pro_tips.length > 0)) && (
@@ -1149,6 +1154,7 @@ export const LessonPanel: React.FC<LessonPanelProps> = ({
         </footer>
       </article>
       </BilingualTooltipProvider>
+      <EducationalFooter />
     </section>
   );
 };

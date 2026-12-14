@@ -341,25 +341,31 @@ export const TopBarHelpPopover: React.FC<TopBarHelpPopoverProps> = ({
               <span className="text-[#0C66E4] dark:text-[#579DFF] font-bold">•</span>
               <span>Drag cards across Board columns or Backlog/Sprint containers.</span>
             </li>
-            <li className="flex items-start gap-2">
-              <span className="text-[#0C66E4] dark:text-[#579DFF] font-bold">•</span>
-              <span>
-                Shortcuts:{' '}
-                <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#F1F2F4] dark:bg-[#2C333A] border border-[#DFE1E6] dark:border-slate-600">
-                  c
-                </kbd>{' '}
-                Create,{' '}
-                <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#F1F2F4] dark:bg-[#2C333A] border border-[#DFE1E6] dark:border-slate-600">
-                  /
-                </kbd>{' '}
-                Search,{' '}
-                <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#F1F2F4] dark:bg-[#2C333A] border border-[#DFE1E6] dark:border-slate-600">
-                  Esc
-                </kbd>{' '}
-                Close.
-              </span>
-            </li>
           </ul>
+
+          {/* Keyboard shortcuts mini-section */}
+          <div
+            data-testid="topbar-help-keyboard-shortcuts"
+            className="border-t border-[#DFE1E6] dark:border-slate-700 pt-2.5 space-y-2"
+          >
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#626F86] dark:text-[#8C9BAB]">
+              Keyboard shortcuts
+            </div>
+            <div className="space-y-1.5 text-[12px]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#44546F] dark:text-[#B6C2CF]">Create work item</span>
+                <kbd className="font-mono text-[11px] font-semibold min-w-[24px] text-center px-1.5 py-0.5 rounded bg-[#F1F2F4] dark:bg-[#2C333A] text-[#172B4D] dark:text-[#DEE4EA] border border-[#DFE1E6] dark:border-slate-600 shadow-2xs">
+                  C
+                </kbd>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#44546F] dark:text-[#B6C2CF]">Quick search</span>
+                <kbd className="font-mono text-[11px] font-semibold min-w-[24px] text-center px-1.5 py-0.5 rounded bg-[#F1F2F4] dark:bg-[#2C333A] text-[#172B4D] dark:text-[#DEE4EA] border border-[#DFE1E6] dark:border-slate-600 shadow-2xs">
+                  /
+                </kbd>
+              </div>
+            </div>
+          </div>
 
           <div className="border-t border-[#DFE1E6] dark:border-slate-600 pt-2.5">
             {!isConfirmingReset ? (
