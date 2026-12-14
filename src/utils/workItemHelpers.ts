@@ -78,9 +78,21 @@ export function hydrateJiraState(
       )
     : fallback.starredProjectIds || [];
 
+  const hydratedProjects = parsed.projects.map((proj) => ({
+    ...proj,
+    description: typeof proj.description === 'string' ? proj.description : undefined,
+    background: proj.background || 'default',
+    members: Array.isArray(proj.members) ? proj.members : [],
+  }));
+
+  const savedTemplates = Array.isArray(parsed.savedTemplates)
+    ? parsed.savedTemplates
+    : fallback.savedTemplates || [];
+
   return {
     ...fallback,
     ...parsed,
+    projects: hydratedProjects,
     issues: hydratedIssues,
     sprints: Array.isArray(parsed.sprints) ? parsed.sprints : fallback.sprints,
     links: Array.isArray(parsed.links) ? parsed.links : fallback.links,
@@ -98,6 +110,7 @@ export function hydrateJiraState(
     recentItemIds,
     recentProjectIds,
     starredProjectIds,
+    savedTemplates,
   };
 }
 

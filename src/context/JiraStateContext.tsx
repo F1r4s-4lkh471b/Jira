@@ -21,6 +21,10 @@ import {
   ModuleValidationSummary,
   ProjectManagementType,
   ProjectTemplate,
+  SavedSpaceTemplate,
+  SpaceBackgroundPresetId,
+  SpaceMember,
+  SpaceMemberRole,
   StartSprintPayload,
   SwimlaneMode,
   UpdateSprintInput,
@@ -46,12 +50,31 @@ import {
   hydrateSimulatorSettings,
   toggleOptionalProjectTabList,
 } from '../utils/simulatorSettingsHelpers';
+import {
+  addPersonToSpaceCollections,
+  buildSavedSpaceTemplate,
+  getSpaceBackgroundPreset,
+  isValidSpaceBackground,
+} from '../utils/spaceContextMenuHelpers';
 
 export interface CreateProjectInput {
   name: string;
   key: string;
   template: ProjectTemplate;
   managementType?: ProjectManagementType;
+  description?: string;
+  background?: SpaceBackgroundPresetId;
+}
+
+export interface AddPersonToProjectInput {
+  name: string;
+  email?: string;
+  role: SpaceMemberRole;
+}
+
+export interface SaveProjectTemplateInput {
+  name: string;
+  description?: string;
 }
 
 export interface CreateIssueInput {
@@ -129,6 +152,15 @@ interface JiraContextValue {
   deleteProject: (projectId: string) => boolean;
   selectProject: (projectId: string) => void;
   toggleStarProject: (projectId: string) => void;
+  addPersonToProject: (
+    projectId: string,
+    input: AddPersonToProjectInput
+  ) => SpaceMember | null;
+  savedTemplates: SavedSpaceTemplate[];
+  saveProjectAsTemplate: (
+    projectId: string,
+    input: SaveProjectTemplateInput
+  ) => SavedSpaceTemplate | null;
   // Optional Horizontal Project Tabs & Simulator Settings
   enabledOptionalTabs: OptionalProjectTabId[];
   toggleOptionalProjectTab: (tabId: OptionalProjectTabId) => { added: boolean };
@@ -775,6 +807,11 @@ export const JiraStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       template: input.template,
       managementType: input.managementType || 'team-managed',
       lead: state.currentUser.id,
+      description: input.description?.trim() || undefined,
+      background: isValidSpaceBackground(input.background)
+        ? input.background
+        : 'default',
+      members: [],
       createdAt: new Date().toISOString(),
     };
 
@@ -789,14 +826,38 @@ export const JiraStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   };
 
   const updateProject = (projectId: string, input: UpdateProjectInput): boolean => {
-    const cleanName = input.name.trim();
-    const cleanKey = input.key.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (!cleanName || cleanKey.length < 2) return false;
-
     const existing = state.projects.find((p) => p.id === projectId);
     if (!existing) return false;
 
+    const cleanName =
+      input.name !== undefined ? input.name.trim() : existing.name;
+    const cleanKey =
+      input.key !== undefined
+        ? input.key.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')
+        : existing.key;
+    const nextTemplate =
+      input.template !== undefined ? input.template : existing.template;
+    const nextDescription =
+      input.description !== undefined
+        ? input.description.trim()
+        : existing.description;
+    const nextBackground =
+      input.background !== undefined
+        ? isValidSpaceBackground(input.background)
+          ? input.background
+          : 'default'
+        : existing.background || 'default';
+
+    if (!cleanName || cleanKey.length < 2) return false;
+
     const oldKey = existing.key.toUpperCase();
+    const isBackgroundOnlyChange =
+      input.background !== undefined &&
+      input.name === undefined &&
+      input.key === undefined &&
+      input.template === undefined &&
+      input.description === undefined;
+
     setState((prev) => ({
       ...prev,
       projects: prev.projects.map((p) =>
@@ -805,7 +866,9 @@ export const JiraStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               ...p,
               name: cleanName,
               key: cleanKey,
-              template: input.template,
+              template: nextTemplate,
+              description: nextDescription,
+              background: nextBackground,
             }
           : p
       ),
@@ -819,11 +882,76 @@ export const JiraStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           : prev.issues,
     }));
 
+    if (isBackgroundOnlyChange) {
+      const preset = getSpaceBackgroundPreset(nextBackground);
+      showToast({
+        message: `Space background set to ${preset.label}`,
+        tone: 'info',
+      });
+    } else {
+      showToast({
+        message: `Updated space "${cleanName}" (${cleanKey})`,
+        tone: 'success',
+      });
+    }
+    return true;
+  };
+
+  const addPersonToProject = (
+    projectId: string,
+    input: AddPersonToProjectInput
+  ): SpaceMember | null => {
+    const targetProject = state.projects.find((p) => p.id === projectId);
+    if (!targetProject || !input.name.trim()) return null;
+
+    const result = addPersonToSpaceCollections(
+      state.users,
+      targetProject.members,
+      input
+    );
+
+    setState((prev) => {
+      const currentProject = prev.projects.find((p) => p.id === projectId);
+      if (!currentProject) return prev;
+      const synced = addPersonToSpaceCollections(
+        prev.users,
+        currentProject.members,
+        input
+      );
+      return {
+        ...prev,
+        users: synced.nextUsers,
+        projects: prev.projects.map((p) =>
+          p.id === projectId ? { ...p, members: synced.nextMembers } : p
+        ),
+      };
+    });
+
     showToast({
-      message: `Updated space "${cleanName}" (${cleanKey})`,
+      message: `Added ${result.addedMember.name} to ${targetProject.name}`,
       tone: 'success',
     });
-    return true;
+    return result.addedMember;
+  };
+
+  const saveProjectAsTemplate = (
+    projectId: string,
+    input: SaveProjectTemplateInput
+  ): SavedSpaceTemplate | null => {
+    const targetProject = state.projects.find((p) => p.id === projectId);
+    if (!targetProject) return null;
+
+    const createdTemplate = buildSavedSpaceTemplate(targetProject, input);
+    setState((prev) => ({
+      ...prev,
+      savedTemplates: [createdTemplate, ...(prev.savedTemplates || [])],
+    }));
+
+    showToast({
+      message: 'Template saved — available when creating new spaces',
+      tone: 'success',
+    });
+    return createdTemplate;
   };
 
   const deleteProject = (projectId: string): boolean => {
@@ -2421,6 +2549,9 @@ export const JiraStateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         deleteProject,
         selectProject,
         toggleStarProject,
+        addPersonToProject,
+        savedTemplates: state.savedTemplates || [],
+        saveProjectAsTemplate,
         enabledOptionalTabs,
         toggleOptionalProjectTab,
         enableOptionalProjectTab,

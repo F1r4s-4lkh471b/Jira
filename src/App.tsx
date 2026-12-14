@@ -53,6 +53,13 @@ import { SettingsGitView } from './components/jira/SettingsGitView';
 import { ProjectModal } from './components/jira/ProjectModal';
 import { AllSpacesModal } from './components/jira/AllSpacesModal';
 import {
+  ActiveSpaceModalState,
+  SpaceActionModals,
+  SpaceContextMenuButton,
+  SpaceContextModalKind,
+} from './components/jira/SpaceContextMenu';
+import { getSpaceWorkspaceCanvasClasses } from './utils/spaceContextMenuHelpers';
+import {
   SimulatorSettingsModal,
   TopBarSettingsDropdown,
 } from './components/jira/SimulatorSettingsModal';
@@ -134,6 +141,8 @@ const JiraSimulatorWorkspace: React.FC = () => {
     useState<SimulatorSettingsSectionId>('general');
   const [isSpacesExpanded, setIsSpacesExpanded] = useState(true);
   const [isAllSpacesModalOpen, setIsAllSpacesModalOpen] = useState(false);
+  const [activeSpaceModal, setActiveSpaceModal] =
+    useState<ActiveSpaceModalState | null>(null);
   const [isTopProjectsMenuOpen, setIsTopProjectsMenuOpen] = useState(false);
   const [isRecentPopoverOpen, setIsRecentPopoverOpen] = useState(false);
   const [isStarredPopoverOpen, setIsStarredPopoverOpen] = useState(false);
@@ -1199,28 +1208,40 @@ const JiraSimulatorWorkspace: React.FC = () => {
                                       {proj.name}
                                     </span>
                                   </button>
-                                  <button
-                                    type="button"
-                                    data-testid={`sidebar-project-star-${proj.key}`}
-                                    aria-label={
-                                      isStarred
-                                        ? `Unstar project ${proj.name}`
-                                        : `Star project ${proj.name}`
-                                    }
-                                    aria-pressed={isStarred}
-                                    title={isStarred ? 'Remove from Starred' : 'Add to Starred'}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      toggleStarProject(proj.id);
-                                    }}
-                                    className={`mr-1.5 w-6 h-6 rounded-[4px] flex items-center justify-center transition-all cursor-pointer shrink-0 ${
-                                      isStarred
-                                        ? 'text-[#E2B203] dark:text-[#F5CD47] opacity-100'
-                                        : 'text-[#8590A2] dark:text-[#738496] opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-[#E2B203] dark:hover:text-[#F5CD47]'
-                                    }`}
-                                  >
-                                    <Star className={`w-3.5 h-3.5 ${isStarred ? 'fill-current' : ''}`} />
-                                  </button>
+                                  <div className="flex items-center gap-0.5 mr-1 shrink-0">
+                                    <button
+                                      type="button"
+                                      data-testid={`sidebar-project-star-${proj.key}`}
+                                      aria-label={
+                                        isStarred
+                                          ? `Unstar project ${proj.name}`
+                                          : `Star project ${proj.name}`
+                                      }
+                                      aria-pressed={isStarred}
+                                      title={isStarred ? 'Remove from Starred' : 'Add to Starred'}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        toggleStarProject(proj.id);
+                                      }}
+                                      className={`w-6 h-6 rounded-[4px] flex items-center justify-center transition-all cursor-pointer shrink-0 ${
+                                        isStarred
+                                          ? 'text-[#E2B203] dark:text-[#F5CD47] opacity-100'
+                                          : 'text-[#8590A2] dark:text-[#738496] opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-[#E2B203] dark:hover:text-[#F5CD47]'
+                                      }`}
+                                    >
+                                      <Star className={`w-3.5 h-3.5 ${isStarred ? 'fill-current' : ''}`} />
+                                    </button>
+                                    <SpaceContextMenuButton
+                                      project={proj}
+                                      testIdPrefix="sidebar-space"
+                                      onTriggerModal={(kind, targetProj) =>
+                                        setActiveSpaceModal({
+                                          kind,
+                                          projectId: targetProj.id,
+                                        })
+                                      }
+                                    />
+                                  </div>
                                 </div>
                               );
                             })}
@@ -1306,8 +1327,11 @@ const JiraSimulatorWorkspace: React.FC = () => {
               >
                 <main
                   id="workspace"
+                  data-space-background={activeProject?.background || 'default'}
                   aria-label="Jira Interactive Workspace"
-                  className="flex-1 overflow-y-auto px-6 py-4 space-y-4 bg-white dark:bg-[#1D2125] min-w-0 transition-colors duration-150"
+                  className={`flex-1 overflow-y-auto px-6 py-4 space-y-4 min-w-0 transition-colors duration-200 ${getSpaceWorkspaceCanvasClasses(
+                    activeProject?.background
+                  )}`}
                 >
                   {renderActiveView()}
                 </main>
@@ -1398,6 +1422,14 @@ const JiraSimulatorWorkspace: React.FC = () => {
         isOpen={isAllSpacesModalOpen}
         onClose={() => setIsAllSpacesModalOpen(false)}
         onCreateSpace={() => setProjectModalOpen(true)}
+        onOpenSpaceAction={(kind: SpaceContextModalKind, targetProj) => {
+          setIsAllSpacesModalOpen(false);
+          setActiveSpaceModal({ kind, projectId: targetProj.id });
+        }}
+      />
+      <SpaceActionModals
+        activeModal={activeSpaceModal}
+        onClose={() => setActiveSpaceModal(null)}
       />
       <SimulatorSettingsModal
         isOpen={isSettingsModalOpen}

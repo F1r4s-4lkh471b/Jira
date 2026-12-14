@@ -16,11 +16,16 @@ import {
   SpacesModalFilterMode,
 } from '../../utils/globalNavHelpers';
 import { JiraProject } from '../../types/jira';
+import {
+  SpaceContextMenuButton,
+  SpaceContextModalKind,
+} from './SpaceContextMenu';
 
 interface AllSpacesModalProps {
   isOpen: boolean;
   onClose: () => void;
   onCreateSpace: () => void;
+  onOpenSpaceAction?: (kind: SpaceContextModalKind, project: JiraProject) => void;
 }
 
 const SPACE_BADGE_PALETTES = [
@@ -45,6 +50,7 @@ export const AllSpacesModal: React.FC<AllSpacesModalProps> = ({
   isOpen,
   onClose,
   onCreateSpace,
+  onOpenSpaceAction,
 }) => {
   const {
     state,
@@ -372,35 +378,48 @@ export const AllSpacesModal: React.FC<AllSpacesModalProps> = ({
                         </div>
                       </div>
 
-                      {/* Right: Working Star Toggle Button */}
-                      <button
-                        type="button"
-                        data-testid={`all-spaces-star-${proj.key}`}
-                        aria-label={
-                          isStarred
-                            ? `Unstar space ${proj.name}`
-                            : `Star space ${proj.name}`
-                        }
-                        aria-pressed={isStarred}
-                        title={
-                          isStarred
-                            ? 'Remove from Starred'
-                            : 'Add to Starred'
-                        }
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleStarProject(proj.id);
-                        }}
-                        className={`w-8 h-8 rounded-[6px] flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
-                          isStarred
-                            ? 'text-[#E2B203] dark:text-[#F5CD47] bg-[#FFF7D6]/70 dark:bg-[#F5CD47]/15 hover:bg-[#FFF7D6] dark:hover:bg-[#F5CD47]/25'
-                            : 'text-[#8590A2] dark:text-[#738496] hover:text-[#E2B203] dark:hover:text-[#F5CD47] hover:bg-[#EBECF0] dark:hover:bg-[#2C333A]'
-                        }`}
-                      >
-                        <Star
-                          className={`w-4 h-4 ${isStarred ? 'fill-current' : ''}`}
-                        />
-                      </button>
+                      {/* Right: Working Star Toggle & 7-Item Space Context Menu */}
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          data-testid={`all-spaces-star-${proj.key}`}
+                          aria-label={
+                            isStarred
+                              ? `Unstar space ${proj.name}`
+                              : `Star space ${proj.name}`
+                          }
+                          aria-pressed={isStarred}
+                          title={
+                            isStarred
+                              ? 'Remove from Starred'
+                              : 'Add to Starred'
+                          }
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleStarProject(proj.id);
+                          }}
+                          className={`w-8 h-8 rounded-[6px] flex items-center justify-center transition-colors shrink-0 cursor-pointer ${
+                            isStarred
+                              ? 'text-[#E2B203] dark:text-[#F5CD47] bg-[#FFF7D6]/70 dark:bg-[#F5CD47]/15 hover:bg-[#FFF7D6] dark:hover:bg-[#F5CD47]/25'
+                              : 'text-[#8590A2] dark:text-[#738496] hover:text-[#E2B203] dark:hover:text-[#F5CD47] hover:bg-[#EBECF0] dark:hover:bg-[#2C333A]'
+                          }`}
+                        >
+                          <Star
+                            className={`w-4 h-4 ${isStarred ? 'fill-current' : ''}`}
+                          />
+                        </button>
+                        {onOpenSpaceAction && (
+                          <SpaceContextMenuButton
+                            project={proj}
+                            testIdPrefix="all-spaces"
+                            alwaysVisible
+                            align="left"
+                            onTriggerModal={(kind, targetProj) => {
+                              onOpenSpaceAction(kind, targetProj);
+                            }}
+                          />
+                        )}
+                      </div>
                     </div>
                   </li>
                 );

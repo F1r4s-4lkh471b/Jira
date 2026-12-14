@@ -1,4 +1,4 @@
-import { JiraState, ProjectTemplate } from '../types/jira';
+import { JiraState, ProjectTemplate, SpaceBackgroundPresetId } from '../types/jira';
 
 export type OptionalProjectTabId = 'development' | 'releases';
 
@@ -43,9 +43,11 @@ export interface SimulatorSettings {
 }
 
 export interface UpdateProjectInput {
-  name: string;
-  key: string;
-  template: ProjectTemplate;
+  name?: string;
+  key?: string;
+  template?: ProjectTemplate;
+  description?: string;
+  background?: SpaceBackgroundPresetId;
 }
 
 export interface SystemMetricsSummary {

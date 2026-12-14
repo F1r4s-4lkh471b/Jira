@@ -3,18 +3,27 @@ import { useJiraState } from '../../context/JiraStateContext';
 import {
   ProjectTemplate,
   ProjectManagementType,
+  SpaceBackgroundPresetId,
 } from '../../types/jira';
-import { X, FolderKanban, Layers } from 'lucide-react';
+import { X, FolderKanban, Layers, LayoutTemplate } from 'lucide-react';
 
 export const ProjectModal: React.FC = () => {
-  const { isProjectModalOpen, createProject, setProjectModalOpen } =
-    useJiraState();
+  const {
+    isProjectModalOpen,
+    createProject,
+    setProjectModalOpen,
+    savedTemplates,
+  } = useJiraState();
 
   const [name, setName] = useState('');
   const [key, setKey] = useState('');
   const [template, setTemplate] = useState<ProjectTemplate>('scrum');
   const [managementType, setManagementType] =
     useState<ProjectManagementType>('team-managed');
+  const [selectedSavedTemplateId, setSelectedSavedTemplateId] = useState<string | null>(null);
+  const [selectedBackground, setSelectedBackground] =
+    useState<SpaceBackgroundPresetId>('default');
+  const [selectedDescription, setSelectedDescription] = useState<string>('');
   const [error, setError] = useState('');
 
   if (!isProjectModalOpen) return null;
@@ -49,9 +58,14 @@ export const ProjectModal: React.FC = () => {
       key: key.trim().toUpperCase(),
       template,
       managementType,
+      description: selectedDescription || undefined,
+      background: selectedBackground,
     });
     setName('');
     setKey('');
+    setSelectedSavedTemplateId(null);
+    setSelectedBackground('default');
+    setSelectedDescription('');
     setError('');
     setProjectModalOpen(false);
   };
@@ -121,6 +135,42 @@ export const ProjectModal: React.FC = () => {
               <span className="font-mono font-bold text-[#172B4D] dark:text-[#DEE4EA]">SHOP-1</span>).
             </p>
           </div>
+
+          {/* Saved Space Templates (populated via Space "..." -> Save as template) */}
+          {savedTemplates.length > 0 && (
+            <div data-testid="project-modal-saved-templates">
+              <label className="flex items-center gap-1.5 text-xs font-bold text-[#44546F] dark:text-[#9FADBC] mb-1.5">
+                <LayoutTemplate className="w-3.5 h-3.5 text-[#0C66E4] dark:text-[#579DFF]" />
+                <span>Saved templates ({savedTemplates.length})</span>
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {savedTemplates.map((tpl) => {
+                  const isPicked = selectedSavedTemplateId === tpl.id;
+                  return (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      data-testid={`saved-template-chip-${tpl.id}`}
+                      onClick={() => {
+                        setSelectedSavedTemplateId(tpl.id);
+                        setTemplate(tpl.template);
+                        setManagementType(tpl.managementType);
+                        setSelectedBackground(tpl.background);
+                        setSelectedDescription(tpl.description);
+                      }}
+                      className={`px-2.5 py-1 rounded-[5px] text-[11.5px] font-semibold border transition-colors cursor-pointer ${
+                        isPicked
+                          ? 'bg-[#E9F2FF] dark:bg-[#1C2B41] border-[#0C66E4] dark:border-[#579DFF] text-[#0C66E4] dark:text-[#579DFF]'
+                          : 'bg-[#F7F8F9] dark:bg-[#1D2125] border-[#DFE1E6] dark:border-slate-600 text-[#172B4D] dark:text-[#DEE4EA] hover:bg-[#EBECF0] dark:hover:bg-[#2C333A]'
+                      }`}
+                    >
+                      {tpl.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Template Selection */}
           <div>

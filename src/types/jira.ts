@@ -1,6 +1,37 @@
 export type ProjectTemplate = 'scrum' | 'kanban';
 export type ProjectManagementType = 'team-managed' | 'company-managed';
 
+export type SpaceBackgroundPresetId =
+  | 'default'
+  | 'ocean-blue'
+  | 'soft-indigo'
+  | 'emerald-mist'
+  | 'warm-amber'
+  | 'subtle-dots';
+
+export type SpaceMemberRole = 'Administrator' | 'Member' | 'Viewer';
+
+export interface SpaceMember {
+  id: string;
+  userId: string;
+  name: string;
+  email?: string;
+  role: SpaceMemberRole;
+  avatarInitials: string;
+  addedAt: string;
+}
+
+export interface SavedSpaceTemplate {
+  id: string;
+  name: string;
+  description: string;
+  template: ProjectTemplate;
+  managementType: ProjectManagementType;
+  background: SpaceBackgroundPresetId;
+  sourceProjectKey: string;
+  createdAt: string;
+}
+
 export interface JiraProject {
   id: string;
   name: string;
@@ -8,6 +39,9 @@ export interface JiraProject {
   template: ProjectTemplate;
   managementType: ProjectManagementType;
   lead: string;
+  description?: string;
+  background?: SpaceBackgroundPresetId;
+  members?: SpaceMember[];
   createdAt: string;
 }
 
@@ -202,6 +236,7 @@ export interface JiraState {
   recentItemIds?: string[];
   recentProjectIds?: string[];
   starredProjectIds?: string[];
+  savedTemplates?: SavedSpaceTemplate[];
   activeModuleId: string;
   activeView: ActiveJiraView;
   swimlaneMode: SwimlaneMode;
